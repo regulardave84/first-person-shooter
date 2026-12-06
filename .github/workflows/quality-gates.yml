@@ -12,26 +12,70 @@ jobs:
   core-quality:
     name: Core quality (${{ matrix.command }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
     strategy:
       fail-fast: false
       matrix:
         command: ["lint", "test:all", "build"]
 
     steps:
+      - name: Detect prior pass for this SHA
+        id: core-precheck
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const ref = context.payload.pull_request?.head?.sha ?? context.sha;
+            const checkName = 'Core quality (${{ matrix.command }})';
+
+            const response = await github.rest.checks.listForRef({
+              owner,
+              repo,
+              ref,
+              per_page: 100,
+            });
+
+            const hasPriorSuccess = response.data.check_runs.some(
+              (run) =>
+                run.name === checkName &&
+                run.status === 'completed' &&
+                run.conclusion === 'success',
+            );
+
+            core.setOutput('already_passed', hasPriorSuccess ? 'true' : 'false');
+
+            if (hasPriorSuccess) {
+              core.notice(
+                `Skipping ${checkName} because this PR head SHA already has a successful check run.`,
+              );
+            }
+
       - name: Checkout
+        if: steps.core-precheck.outputs.already_passed != 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node
+        if: steps.core-precheck.outputs.already_passed != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
+        if: steps.core-precheck.outputs.already_passed != 'true'
         run: npm ci
 
       - name: Run ${{ matrix.command }}
+        if: steps.core-precheck.outputs.already_passed != 'true'
         run: npm run ${{ matrix.command }}
+
+      - name: Quality gate already satisfied
+        if: steps.core-precheck.outputs.already_passed == 'true'
+        run: |
+          echo "Core quality (${{ matrix.command }}) already passed for this exact PR head SHA."
 
   mutation-branch:
     name: Branch mutation gate
