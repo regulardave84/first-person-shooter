@@ -572,6 +572,241 @@ describe('fpsRuntime helpers', () => {
 		expect(stepped.impacts.length).toBeGreaterThan(0);
 	});
 
+	it('uses exact floor and ceiling collider slab bounds', () => {
+		const floorCollider = WORLD_PROJECTILE_COLLIDERS.find(
+			(collider) => collider.kind === 'floor',
+		);
+		const ceilingCollider = WORLD_PROJECTILE_COLLIDERS.find(
+			(collider) => collider.kind === 'ceiling',
+		);
+
+		expect(floorCollider).toBeDefined();
+		expect(floorCollider?.min.y).toBeCloseTo(-0.25);
+		expect(floorCollider?.max.y).toBeCloseTo(0);
+		expect(ceilingCollider).toBeDefined();
+		expect(ceilingCollider?.min.y).toBeCloseTo(4);
+		expect(ceilingCollider?.max.y).toBeCloseTo(4.25);
+	});
+
+	it('normalizes spawned projectile direction for non-trivial yaw and pitch', () => {
+		const spawned = spawnProjectilesFromLook({
+			state: createInitialPrimaryFireState(),
+			count: 1,
+			origin: { x: 0, y: 1.6, z: 0 },
+			yaw: Math.PI / 4,
+			pitch: Math.PI / 6,
+		});
+
+		expect(spawned.projectiles).toHaveLength(1);
+		const projectile = spawned.projectiles[0] as {
+			direction: { x: number; y: number; z: number };
+		};
+		const { direction } = projectile;
+		const magnitude = Math.hypot(direction.x, direction.y, direction.z);
+
+		expect(magnitude).toBeCloseTo(1);
+		expect(direction.x).toBeCloseTo(-0.6123724, 6);
+		expect(direction.y).toBeCloseTo(0.5, 6);
+		expect(direction.z).toBeCloseTo(-0.6123724, 6);
+	});
+
+	it('creates centered entity colliders using half-width extents', () => {
+		const collider = createEntityCollider({
+			x: 5,
+			y: 1,
+			z: -3,
+			w: 4,
+			h: 2,
+			d: 6,
+		});
+
+		expect(collider.min).toEqual({ x: 3, y: 0, z: -6 });
+		expect(collider.max).toEqual({ x: 7, y: 2, z: 0 });
+	});
+
+	it('keeps world impacts even when entity colliders array is empty', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 100,
+					head: { x: 0, y: 1.6, z: 1 },
+					direction: { x: 0, y: 0, z: -1 },
+					speed: 3,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 1,
+			worldColliders: [
+				{
+					min: { x: -1, y: 1, z: -0.5 },
+					max: { x: 1, y: 2, z: 0 },
+					kind: 'wall',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		expect(stepped.impacts[0]?.colliderKind).toBe('wall');
+	});
+
+	it('treats omitted entity colliders as empty when world colliders are empty', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 101,
+					head: { x: 0, y: 1.6, z: 0 },
+					direction: { x: 0, y: 0, z: -1 },
+					speed: 10,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 0.1,
+			worldColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(0);
+		expect(stepped.activeProjectiles).toHaveLength(1);
+	});
+
+	it('computes x-axis entry normals and impact coordinates for wall hits', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 102,
+					head: { x: 0, y: 1, z: 0 },
+					direction: { x: 1, y: 0, z: 0 },
+					speed: 10,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 1,
+			worldColliders: [
+				{
+					min: { x: 2, y: 0, z: -1 },
+					max: { x: 2.5, y: 2, z: 1 },
+					kind: 'wall',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		expect(stepped.impacts[0]?.normal).toEqual({ x: -1, y: 0, z: 0 });
+		expect(stepped.impacts[0]?.point.x).toBeCloseTo(2, 4);
+		expect(stepped.impacts[0]?.point.y).toBeCloseTo(1, 4);
+		expect(stepped.impacts[0]?.point.z).toBeCloseTo(0, 4);
+	});
+
+	it('keeps earliest impact when multiple colliders are intersected', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 104,
+					head: { x: 0, y: 1, z: 0 },
+					direction: { x: 1, y: 0, z: 0 },
+					speed: 10,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 1,
+			worldColliders: [
+				{
+					min: { x: 2, y: 0, z: -1 },
+					max: { x: 2.5, y: 2, z: 1 },
+					kind: 'wall',
+				},
+				{
+					min: { x: 6, y: 0, z: -1 },
+					max: { x: 6.5, y: 2, z: 1 },
+					kind: 'wall',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		expect(stepped.impacts[0]?.point.x).toBeCloseTo(2, 4);
+	});
+
+	it('registers impact when intersection occurs exactly at segment end', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 105,
+					head: { x: 0, y: 1, z: 0 },
+					direction: { x: 1, y: 0, z: 0 },
+					speed: 10,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 1,
+			worldColliders: [
+				{
+					min: { x: 10, y: 0, z: -1 },
+					max: { x: 11, y: 2, z: 1 },
+					kind: 'wall',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		expect(stepped.impacts[0]?.point.x).toBeCloseTo(10, 4);
+	});
+
+	it('fires queued shot when timer is exactly zero', () => {
+		const advanced = advancePrimaryFireState({
+			state: {
+				isPrimaryHeld: false,
+				hasQueuedImmediateShot: true,
+				secondsUntilNextShot: 0,
+				nextProjectileId: 1,
+			},
+			dt: 0,
+			isPointerLockActive: true,
+		});
+
+		expect(advanced.shotsToSpawn).toBe(1);
+		expect(advanced.state.hasQueuedImmediateShot).toBe(false);
+	});
+
+	it('resolves impact normal from projectile direction when segment starts inside collider', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 103,
+					head: { x: 0, y: 0, z: 0 },
+					direction: { x: 1, y: 2, z: 3 },
+					speed: 1,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 0.1,
+			worldColliders: [
+				{
+					min: { x: -1, y: -1, z: -1 },
+					max: { x: 1, y: 1, z: 1 },
+					kind: 'wall',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		const normal = stepped.impacts[0]?.normal;
+		const magnitude = Math.hypot(1, 2, 3);
+		expect(normal?.x).toBeCloseTo(-1 / magnitude, 5);
+		expect(normal?.y).toBeCloseTo(-2 / magnitude, 5);
+		expect(normal?.z).toBeCloseTo(-3 / magnitude, 5);
+	});
+
 	it('retains axis movement resolution order when both axes are not blocked', () => {
 		const position = { x: 0, y: 1.6, z: 0 };
 		const next = resolveHorizontalMovement(
@@ -733,6 +968,89 @@ describe('fpsRuntime helpers', () => {
 			isGrounded: false,
 			verticalVelocity: 1,
 		});
+	});
+
+	it('does not trigger jumps for non-space input even while grounded', () => {
+		const jumpState = createInitialJumpState();
+		expect(handleJumpInput(jumpState, 'KeyW')).toBe(jumpState);
+	});
+
+	it('does not log invalid delta errors for zero delta time', () => {
+		const keys = createInitialMovementKeys();
+		keys.KeyW = true;
+		const sink = vi.fn();
+		const logger = createRuntimeLogger({ enabled: true, sink });
+
+		const moved = applyFrameMovement({
+			position: { x: 1, y: 1.6, z: 2 },
+			keys,
+			yaw: 0,
+			dt: 0,
+			logger,
+		});
+
+		expect(moved).toEqual({ x: 1, y: 1.6, z: 2 });
+		expect(sink).not.toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'frame.invalidDeltaTime' }),
+		);
+	});
+
+	it('prefers explicit groundY even when it is zero', () => {
+		const moved = applyFrameMovement({
+			position: { x: 0, y: -5, z: 0 },
+			keys: createInitialMovementKeys(),
+			yaw: 0,
+			dt: 1,
+			playerHeight: 1.6,
+			groundY: 0,
+		});
+
+		expect(moved.y).toBe(0);
+	});
+
+	it('blocks movement exactly on wall boundary contact', () => {
+		const next = resolveHorizontalMovement(
+			{ x: 0, y: 1.6, z: 0 },
+			{ x: 1.5, y: 1.6, z: 0 },
+			[
+				{ x: 3, y: 2, z: 0, w: 1, h: 4, d: 1, kind: 'outer' },
+			],
+			1,
+		);
+
+		expect(next.x).toBe(0);
+		expect(next.z).toBe(0);
+	});
+
+	it('allows movement just outside wall boundary contact', () => {
+		const next = resolveHorizontalMovement(
+			{ x: 0, y: 1.6, z: 0 },
+			{ x: 1.49, y: 1.6, z: 0 },
+			[
+				{ x: 3, y: 2, z: 0, w: 1, h: 4, d: 1, kind: 'outer' },
+			],
+			1,
+		);
+
+		expect(next.x).toBeCloseTo(1.49, 5);
+		expect(next.z).toBe(0);
+	});
+
+	it('moves along positive x direction when yaw faces +x', () => {
+		const keys = createInitialMovementKeys();
+		keys.KeyW = true;
+
+		const moved = applyFrameMovement({
+			position: { x: 0, y: 1.6, z: 15 },
+			keys,
+			yaw: -Math.PI / 2,
+			dt: 1,
+			moveSpeed: 2,
+			groundY: 1.6,
+		});
+
+		expect(moved.x).toBeCloseTo(2, 5);
+		expect(moved.z).toBeCloseTo(15, 5);
 	});
 
 	it('applies gravity and lands when the player falls back to ground height', () => {

@@ -193,7 +193,9 @@ export function advanceFootstepCadence(params: {
 	if (params.mode === 'idle') {
 		params.walkingPlayer.stop();
 		params.runningPlayer.stop();
-		return createInitialFootstepCadenceState();
+		params.state.secondsUntilNextStep = 0;
+		params.state.lastMode = null;
+		return params.state;
 	}
 
 	const stepIntervalSeconds =

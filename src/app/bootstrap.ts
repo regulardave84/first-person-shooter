@@ -277,6 +277,7 @@ type ProjectileVisualEntry = {
 	line: THREE.Line;
 	geometry: THREE.BufferGeometry;
 	points: [THREE.Vector3, THREE.Vector3];
+	positionAttribute: THREE.BufferAttribute | null;
 };
 const projectileVisuals = new Map<number, ProjectileVisualEntry>();
 const projectileMaterial = new THREE.LineBasicMaterial({
@@ -373,7 +374,20 @@ function upsertProjectileVisual(projectile: Projectile): void {
 		existing.points[1].x = segment.head.x;
 		existing.points[1].y = segment.head.y;
 		existing.points[1].z = segment.head.z;
-		existing.geometry.setFromPoints(existing.points);
+
+		const positionAttribute = existing.positionAttribute;
+		if (positionAttribute?.array instanceof Float32Array) {
+			const buffer = positionAttribute.array;
+			buffer[0] = segment.tail.x;
+			buffer[1] = segment.tail.y;
+			buffer[2] = segment.tail.z;
+			buffer[3] = segment.head.x;
+			buffer[4] = segment.head.y;
+			buffer[5] = segment.head.z;
+			positionAttribute.needsUpdate = true;
+		} else {
+			existing.geometry.setFromPoints(existing.points);
+		}
 		return;
 	}
 
@@ -382,8 +396,18 @@ function upsertProjectileVisual(projectile: Projectile): void {
 		new THREE.Vector3(segment.head.x, segment.head.y, segment.head.z),
 	];
 	const geometry = new THREE.BufferGeometry().setFromPoints(points);
+	const positionAttribute = geometry.getAttribute('position');
+	const normalizedPositionAttribute =
+		positionAttribute instanceof THREE.BufferAttribute
+			? positionAttribute
+			: null;
 	const line = new THREE.Line(geometry, projectileMaterial);
-	projectileVisuals.set(projectile.id, { line, geometry, points });
+	projectileVisuals.set(projectile.id, {
+		line,
+		geometry,
+		points,
+		positionAttribute: normalizedPositionAttribute,
+	});
 	scene.add(line);
 }
 
