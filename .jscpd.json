@@ -1,0 +1,17 @@
+{
+	"pattern": "src/**/*.ts",
+	"ignore": [
+		"**/*.test.ts",
+		"**/*.generated.test.ts",
+		"src/acceptance/tests/**",
+		"src/test/**"
+	],
+	"format": ["typescript"],
+	"minLines": 8,
+	"minTokens": 70,
+	"threshold": 0,
+	"reporters": ["consoleFull", "json"],
+	"output": "reports/cleaner/jscpd",
+	"exitCode": 1,
+	"gitignore": true
+}

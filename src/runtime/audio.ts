@@ -270,52 +270,13 @@ export function createJumpSoundPlayer(logger?: RuntimeLogger): {
 	};
 }
 
-export function createBulletFireSoundPlayer(logger?: RuntimeLogger): {
-	play: () => void;
-} {
-	const AudioElementCtor = resolveAudioCtor();
-
-	if (!AudioElementCtor) {
-		logger?.debug('audio.unavailable');
-		return { play: () => {} };
-	}
-
-	const sourceUrl = DEFAULT_BULLET_FIRE_SOUND_PATH;
-	const volume = clampVolume(DEFAULT_BULLET_FIRE_VOLUME);
-	const audio = new AudioElementCtor(sourceUrl);
-	audio.loop = false;
-	audio.volume = volume;
-
-	return {
-		play: () => {
-			try {
-				audio.currentTime = 0;
-				const playbackResult = audio.play();
-				if (playbackResult && typeof playbackResult.catch === 'function') {
-					playbackResult.catch((error: unknown) => {
-						logger?.warn('bullet.sound.failed', {
-							error:
-								error instanceof Error ? error.message : 'unknown',
-						});
-					});
-				}
-				logger?.debug('bullet.sound.played', {
-					sourceUrl,
-					volume,
-				});
-			} catch (error) {
-				logger?.warn('bullet.sound.failed', {
-					error: error instanceof Error ? error.message : 'unknown',
-				});
-			}
-		},
-	};
-}
-
-export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
-	play: () => void;
-	stop: () => void;
-} {
+function createOneShotSoundPlayer(options: {
+	sourceUrl: string;
+	volume: number;
+	eventPrefix: string;
+	logger?: RuntimeLogger;
+}): { play: () => void; stop: () => void } {
+	const { sourceUrl, eventPrefix, logger } = options;
 	const AudioElementCtor = resolveAudioCtor();
 
 	if (!AudioElementCtor) {
@@ -323,8 +284,7 @@ export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
 		return { play: () => {}, stop: () => {} };
 	}
 
-	const sourceUrl = DEFAULT_OIL_DRUM_FIRE_SOUND_PATH;
-	const volume = clampVolume(DEFAULT_OIL_DRUM_FIRE_SOUND_VOLUME);
+	const volume = clampVolume(options.volume);
 	const audio = new AudioElementCtor(sourceUrl);
 	audio.loop = false;
 	audio.volume = volume;
@@ -336,18 +296,18 @@ export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
 				const playbackResult = audio.play();
 				if (playbackResult && typeof playbackResult.catch === 'function') {
 					playbackResult.catch((error: unknown) => {
-						logger?.warn('oil.drum.fire.sound.failed', {
+						logger?.warn(`${eventPrefix}.failed`, {
 							error:
 								error instanceof Error ? error.message : 'unknown',
 						});
 					});
 				}
-				logger?.debug('oil.drum.fire.sound.played', {
+				logger?.debug(`${eventPrefix}.played`, {
 					sourceUrl,
 					volume,
 				});
 			} catch (error) {
-				logger?.warn('oil.drum.fire.sound.failed', {
+				logger?.warn(`${eventPrefix}.failed`, {
 					error: error instanceof Error ? error.message : 'unknown',
 				});
 			}
@@ -355,7 +315,7 @@ export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
 		stop: () => {
 			audio.pause();
 			audio.currentTime = 0;
-			logger?.debug('oil.drum.fire.sound.stopped', {
+			logger?.debug(`${eventPrefix}.stopped`, {
 				sourceUrl,
 				volume,
 			});
@@ -363,46 +323,40 @@ export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
 	};
 }
 
+export function createBulletFireSoundPlayer(logger?: RuntimeLogger): {
+	play: () => void;
+} {
+	const { play } = createOneShotSoundPlayer({
+		sourceUrl: DEFAULT_BULLET_FIRE_SOUND_PATH,
+		volume: DEFAULT_BULLET_FIRE_VOLUME,
+		eventPrefix: 'bullet.sound',
+		logger,
+	});
+	return { play };
+}
+
+export function createOilDrumFireSoundPlayer(logger?: RuntimeLogger): {
+	play: () => void;
+	stop: () => void;
+} {
+	return createOneShotSoundPlayer({
+		sourceUrl: DEFAULT_OIL_DRUM_FIRE_SOUND_PATH,
+		volume: DEFAULT_OIL_DRUM_FIRE_SOUND_VOLUME,
+		eventPrefix: 'oil.drum.fire.sound',
+		logger,
+	});
+}
+
 export function createOilDrumExplosionSoundPlayer(logger?: RuntimeLogger): {
 	play: () => void;
 } {
-	const AudioElementCtor = resolveAudioCtor();
-
-	if (!AudioElementCtor) {
-		logger?.debug('audio.unavailable');
-		return { play: () => {} };
-	}
-
-	const sourceUrl = DEFAULT_OIL_DRUM_EXPLOSION_SOUND_PATH;
-	const volume = clampVolume(DEFAULT_OIL_DRUM_EXPLOSION_SOUND_VOLUME);
-	const audio = new AudioElementCtor(sourceUrl);
-	audio.loop = false;
-	audio.volume = volume;
-
-	return {
-		play: () => {
-			try {
-				audio.currentTime = 0;
-				const playbackResult = audio.play();
-				if (playbackResult && typeof playbackResult.catch === 'function') {
-					playbackResult.catch((error: unknown) => {
-						logger?.warn('oil.drum.explosion.sound.failed', {
-							error:
-								error instanceof Error ? error.message : 'unknown',
-						});
-					});
-				}
-				logger?.debug('oil.drum.explosion.sound.played', {
-					sourceUrl,
-					volume,
-				});
-			} catch (error) {
-				logger?.warn('oil.drum.explosion.sound.failed', {
-					error: error instanceof Error ? error.message : 'unknown',
-				});
-			}
-		},
-	};
+	const { play } = createOneShotSoundPlayer({
+		sourceUrl: DEFAULT_OIL_DRUM_EXPLOSION_SOUND_PATH,
+		volume: DEFAULT_OIL_DRUM_EXPLOSION_SOUND_VOLUME,
+		eventPrefix: 'oil.drum.explosion.sound',
+		logger,
+	});
+	return { play };
 }
 
 export function playBulletFireSounds(
