@@ -4,6 +4,62 @@ Persistent execution log for the `implementer` skill.
 
 ---
 
+## 2026-12-06 — Bullet hole surface projection on wall/floor impacts
+
+- Timestamp: 2026-12-06
+- Feature file: src/acceptance/features/bullet_hole_surface_projection.acceptance.feature
+- Complexity: medium
+- Current phase: P4
+- Checkpoint status: COMPLETE (`SPECIFIER_COMPLETE` -> `IMPLEMENTER_COMPLETE`) with `CLEANER_COMPLETE` and `HARDENER_COMPLETE`
+
+### Completed work
+
+- Added approved acceptance contract for wall/floor surface-projected bullet holes with z-fighting offset and FIFO persistence policy.
+- Updated projectile impact resolution in `src/runtime/combat.ts` to return impact-surface normals from collider entry faces.
+- Updated bullet-hole rendering in `src/app/bulletHoles.ts` from camera-facing sprites to oriented plane meshes aligned to impact normals.
+- Updated bootstrap integration in `src/app/bootstrap.ts` to pass impact normals through to bullet-hole placement.
+- Added/updated unit and acceptance coverage for surface alignment, floor behavior, entity exclusion, and cap-based persistence.
+
+### Files changed so far
+
+- src/acceptance/features/bullet_hole_surface_projection.acceptance.feature
+- src/acceptance/features/bullet_hole_surface_projection.proposed.feature
+- src/acceptance/tests/bulletHoleImpacts.acceptance.test.ts
+- src/acceptance/tests/bulletHoleSurfaceProjection.acceptance.test.ts
+- src/acceptance/tests/generated/bullet_hole_surface_projection.acceptance.generated.test.ts
+- src/app/bootstrap.ts
+- src/app/bulletHoles.ts
+- src/app/bulletHoles.test.ts
+- src/fpsRuntime.test.ts
+- src/runtime/combat.ts
+- .github/skills/implementer/IMPLEMENTER_CHECKPOINTS.md
+
+### Scenario -> test mapping
+
+- Wall impact bullet hole is aligned to wall surface -> `src/acceptance/tests/bulletHoleSurfaceProjection.acceptance.test.ts` (`Wall impact bullet hole is aligned to wall surface`) + `src/app/bulletHoles.test.ts` (`aligns wall and floor bullet holes to impact normals with a slight offset`) + `src/fpsRuntime.test.ts` (`detects impact at collider boundaries and reports in-range impact points`)
+- Floor impact bullet hole is aligned to floor surface -> `src/acceptance/tests/bulletHoleSurfaceProjection.acceptance.test.ts` (`Floor impact bullet hole is aligned to floor surface`) + `src/fpsRuntime.test.ts` (`reports upward surface normal on floor impacts`)
+- Entity impacts do not create bullet holes -> `src/acceptance/tests/bulletHoleSurfaceProjection.acceptance.test.ts` (`Entity impacts do not create bullet holes`) + `src/app/bulletHoles.test.ts` (`does not create bullet holes on oil drum or entity impacts`)
+- Bullet holes remain until evicted by max-count FIFO policy -> `src/acceptance/tests/bulletHoleSurfaceProjection.acceptance.test.ts` (`Bullet holes remain until evicted by max-count FIFO policy`) + `src/app/bulletHoles.test.ts` (`removes oldest bullet holes first when max count is exceeded`)
+
+### Verification status
+
+- Lint: PASS (`npm run lint`)
+- Tests: PASS (`npm run test:all`)
+- Build: PASS (`npm run build`)
+- Hardener: PASS (`npm run test:mutation:branch` -> mutation score `87.71%`, target `>= 80%`)
+
+### Risks / blockers
+
+- No blockers.
+
+### Next action
+
+- Proceed to manual in-game QA handoff.
+
+### User review status
+
+- Pending
+
 ## 2026-11-15 — Agentized skill handoff workflow
 
 - Timestamp: 2026-11-15

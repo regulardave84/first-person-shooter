@@ -62,7 +62,7 @@ describe('Acceptance: Bullet holes appear on impacted world surfaces', () => {
 			point: impact.point,
 		});
 
-		expect(hole).toBeInstanceOf(THREE.Sprite);
+		expect(hole).toBeInstanceOf(THREE.Mesh);
 		expect(load).toHaveBeenCalledWith(
 			DEFAULT_BULLET_HOLE_TEXTURE_ASSET_PATH,
 			expect.any(Function),
@@ -105,8 +105,8 @@ describe('Acceptance: Bullet holes appear on impacted world surfaces', () => {
 			point: impact.point,
 		});
 
-		expect(hole).toBeInstanceOf(THREE.Sprite);
-		expect((hole as THREE.Sprite).position.y).toBeGreaterThan(impact.point.y);
+		expect(hole).toBeInstanceOf(THREE.Mesh);
+		expect((hole as THREE.Mesh).position.y).toBeGreaterThan(impact.point.y);
 		expect(scene.children).toContain(hole as THREE.Object3D);
 	});
 
@@ -154,7 +154,7 @@ describe('Acceptance: Bullet holes appear on impacted world surfaces', () => {
 			textureLoader: { load: vi.fn(() => new THREE.Texture()) },
 			maxBulletHoles: 3,
 		});
-		const created: Array<THREE.Sprite | null> = [];
+		const created: Array<THREE.Mesh | null> = [];
 
 		for (let i = 0; i < 5; i += 1) {
 			created.push(

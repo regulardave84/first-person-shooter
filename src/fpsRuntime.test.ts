@@ -524,6 +524,34 @@ describe('fpsRuntime helpers', () => {
 		expect(stepped.impacts).toHaveLength(1);
 		expect(stepped.impacts[0].point.z).toBeLessThanOrEqual(1);
 		expect(stepped.impacts[0].point.z).toBeGreaterThanOrEqual(-1);
+		expect(stepped.impacts[0].normal).toEqual({ x: 0, y: 0, z: 1 });
+	});
+
+	it('reports upward surface normal on floor impacts', () => {
+		const stepped = stepProjectiles({
+			projectiles: [
+				{
+					id: 44,
+					head: { x: 0, y: 1, z: 0 },
+					direction: { x: 0, y: -1, z: 0 },
+					speed: 2,
+					length: 0.35,
+					color: PROJECTILE_COLOR,
+				},
+			],
+			dt: 1,
+			worldColliders: [
+				{
+					min: { x: -5, y: -0.2, z: -5 },
+					max: { x: 5, y: 0.2, z: 5 },
+					kind: 'floor',
+				},
+			],
+			entityColliders: [],
+		});
+
+		expect(stepped.impacts).toHaveLength(1);
+		expect(stepped.impacts[0].normal).toEqual({ x: 0, y: 1, z: 0 });
 	});
 
 	it('defaults projectile colliders and entity colliders when omitted', () => {
