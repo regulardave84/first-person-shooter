@@ -26,7 +26,7 @@ Use this as the default path when a prompt asks to add or change a feature.
 - Fast local validation path (`validate:fast`) during active iteration
 - Full pre-merge quality path (`quality:pr` + branch mutation gate)
 - Cleanup/refactor pass after implementation
-- Early manual QA checkpoint after first runtime integration and before heavy hardening
+- Manual QA is required only after hardener completes and mutation gate passes (or valid skip is reported)
 - Dependency-policy gate in cleaner after review and before cleanup refactor
 - Full test-suite hardener gate before mutation execution
 - Branch-scoped mutation hardening target of >= 80%, or explicit `SKIPPED` when no implementation source files changed

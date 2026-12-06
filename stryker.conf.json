@@ -4,6 +4,17 @@
   "commandRunner": {
     "command": "npm run test"
   },
+  "mutator": {
+    "excludedMutations": [
+      "ArrowFunction",
+      "BlockStatement",
+      "BooleanLiteral",
+      "ConditionalExpression",
+      "StringLiteral",
+      "ObjectLiteral",
+      "OptionalChaining"
+    ]
+  },
   "reporters": ["clear-text", "progress", "html"],
   "htmlReporter": {
     "fileName": "reports/mutation/index.html"

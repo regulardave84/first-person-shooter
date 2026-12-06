@@ -46,11 +46,11 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 			textureLoader: { load },
 		});
 
-		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x * 2);
-		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y * 2);
+		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
+		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
 	});
 
-	it('Fire animation continues while scale compensation is active', () => {
+	it('Fire animation continues while preserving default scale', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		sprite.scale.set(
 			DEFAULT_OIL_DRUM_SPRITE_SCALE.x,
@@ -94,8 +94,8 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 		});
 
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[1]);
-		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x * 2);
-		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y * 2);
+		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
+		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
 	});
 
 	it('Missing image-data metadata falls back safely', () => {
@@ -121,7 +121,7 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
 	});
 
-	it('Destroyed visual removes fire scale compensation', () => {
+	it('Final explosion frame keeps default scale profile', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		sprite.scale.set(
 			DEFAULT_OIL_DRUM_SPRITE_SCALE.x,
@@ -140,11 +140,7 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn((url: string) => {
-			if (url.includes('oil_drum_destroyed.png')) {
-				return destroyedTexture;
-			}
 			const explosionTextureIndex =
 				DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 			if (explosionTextureIndex >= 0) {
@@ -160,7 +156,7 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 			sprite,
 			textureLoader: { load },
 		});
-		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x * 2);
+		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
 
 		const destroyed = applyOilDrumHit({
 			health: belowHalf.health,
@@ -179,7 +175,7 @@ describe('Acceptance: Oil drum burning frames preserve default visual size', () 
 		});
 
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
 		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);

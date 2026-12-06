@@ -14,61 +14,68 @@ import {
 
 export const OIL_DRUM_ENTITY_NAME = 'oil-drum-entity';
 export const DEFAULT_OIL_DRUM_SPRITE_ASSET_PATH = new URL(
-	'../assets/oil_drum.png',
+	'../assets/barrel_frames/barrel_000.png',
 	import.meta.url,
 ).href;
-export const DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH = new URL(
-	'../assets/oil_drum_destroyed.png',
-	import.meta.url,
-).href;
-const OIL_DRUM_FRAME_IDS = ['01', '02', '03', '04', '05', '06', '07', '08'];
+const OIL_DRUM_BARREL_FRAME_COUNT = 81;
 
-function resolveOilDrumFrameAssetPaths(config: {
-	folder: string;
-	filePrefix: string;
-}): string[] {
-	return OIL_DRUM_FRAME_IDS.map(
-		(frameId) =>
+function resolveUnifiedBarrelFrameAssetPaths(): string[] {
+	const framePaths: string[] = [];
+	for (let frameNumber = 1; frameNumber <= OIL_DRUM_BARREL_FRAME_COUNT; frameNumber += 1) {
+		const frameId = String(frameNumber).padStart(3, '0');
+		framePaths.push(
 			new URL(
-				`../assets/${config.folder}/${config.filePrefix}_${frameId}.png`,
+				`../assets/barrel_frames/barrel_${frameId}.png`,
 				import.meta.url,
 			).href,
-	);
+		);
+	}
+	return framePaths;
 }
 
+export const DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS =
+	resolveUnifiedBarrelFrameAssetPaths();
+
 export const DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS =
-	resolveOilDrumFrameAssetPaths({
-		folder: 'oil_drum_burning_frames',
-		filePrefix: 'oil_drum_burning',
-	});
+	DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS;
 
 export const DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS =
-	resolveOilDrumFrameAssetPaths({
-		folder: 'oil_drum_explosion_frames',
-		filePrefix: 'oil_drum_explosion',
-	});
+	DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS;
+// Measured transparent padding below the barrel artwork inside each frame PNG
+// (content bottom at pixel row 573 of 640 => 66/640 of file height is empty).
+export const DEFAULT_OIL_DRUM_SPRITE_BOTTOM_PADDING_RATIO = 66 / 640;
 export const DEFAULT_OIL_DRUM_SPAWN_OFFSET = {
 	x: 1.25,
-	y: -0.6,
+	y: -0.27,
 	z: -3.75,
 } as const;
 
 export const DEFAULT_OIL_DRUM_SPRITE_SCALE = {
-	x: 1.8,
-	y: 2.2,
+	x: 3.6,
+	y: 4.4,
 	z: 1,
 } as const;
+export const DEFAULT_OIL_DRUM_SPRITE_CENTER = {
+	x: 0.5,
+	y: 0.4,
+} as const;
 
-export const DEFAULT_OIL_DRUM_COLLIDER_RADIUS = 0.75;
-export const DEFAULT_OIL_DRUM_COLLIDER_HEIGHT = 2.25;
+export const DEFAULT_OIL_DRUM_COLLIDER_RADIUS =
+	DEFAULT_OIL_DRUM_SPRITE_SCALE.x / 2;
+export const DEFAULT_OIL_DRUM_COLLIDER_HEIGHT = DEFAULT_OIL_DRUM_SPRITE_SCALE.y;
 export const DEFAULT_OIL_DRUM_MAX_HEALTH = DEFAULT_ENTITY_MAX_HEALTH;
 export const DEFAULT_OIL_DRUM_BULLET_DAMAGE = 35;
 export const DEFAULT_OIL_DRUM_FIRE_THRESHOLD_RATIO = 0.5;
-export const DEFAULT_OIL_DRUM_FIRE_ANIMATION_FRAME_COUNT = 8;
-export const DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS = 12;
-export const DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT = 8;
-export const DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS = 12;
-export const DEFAULT_OIL_DRUM_BURN_DAMAGE_PER_SECOND = 5;
+export const DEFAULT_OIL_DRUM_EXPLOSION_START_FRAME_INDEX = 54;
+export const DEFAULT_OIL_DRUM_FIRE_ANIMATION_FRAME_COUNT =
+	DEFAULT_OIL_DRUM_EXPLOSION_START_FRAME_INDEX;
+export const DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS = 15;
+export const DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT =
+	DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS.length;
+export const DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS = 15;
+export const DEFAULT_OIL_DRUM_EXPLOSION_SOUND_START_FRAME_INDEX =
+	DEFAULT_OIL_DRUM_EXPLOSION_START_FRAME_INDEX;
+export const DEFAULT_OIL_DRUM_BURN_DAMAGE_PER_SECOND = 14;
 export const DEFAULT_OIL_DRUM_VISIBLE_COVERAGE_RATIO = 0.64;
 export const DEFAULT_OIL_DRUM_FIRE_VISIBLE_COVERAGE_RATIO = 0.16;
 export const DEFAULT_OIL_DRUM_EXPLOSION_VISIBLE_COVERAGE_RATIO = 0.16;
@@ -111,9 +118,9 @@ type OilDrumSpriteState = {
 	oilDrumExplosionElapsedSeconds?: number;
 	oilDrumExplosionFrame?: number;
 	oilDrumExplosionFrameTextures?: OilDrumAnimatedFrameTexture[];
+	oilDrumExplosionHasStarted?: boolean;
+	oilDrumExplosionHasCompleted?: boolean;
 	oilDrumDefaultTexture?: THREE.Texture;
-	oilDrumBaseScale?: { x: number; y: number; z: number };
-	oilDrumBasePosition?: { x: number; y: number; z: number };
 };
 
 const oilDrumFireFrameTextureCache = new Map<
@@ -174,6 +181,10 @@ export function createOilDrumSprite(config?: {
 		DEFAULT_OIL_DRUM_SPRITE_SCALE.x,
 		DEFAULT_OIL_DRUM_SPRITE_SCALE.y,
 		DEFAULT_OIL_DRUM_SPRITE_SCALE.z,
+	);
+	sprite.center.set(
+		DEFAULT_OIL_DRUM_SPRITE_CENTER.x,
+		DEFAULT_OIL_DRUM_SPRITE_CENTER.y,
 	);
 	return sprite;
 }
@@ -255,135 +266,15 @@ function resetOilDrumFireAnimation(sprite: THREE.Sprite): void {
 	if (!state.oilDrumFireFrameTextures) {
 		state.oilDrumFireFrameTextures = [];
 	}
-	ensureOilDrumBaseTransform(sprite);
 }
 
 function resetOilDrumExplosionAnimation(sprite: THREE.Sprite): void {
 	const state = getOilDrumSpriteState(sprite);
 	state.oilDrumExplosionElapsedSeconds = 0;
-	state.oilDrumExplosionFrame = 0;
+	state.oilDrumExplosionFrame = DEFAULT_OIL_DRUM_EXPLOSION_START_FRAME_INDEX;
+	state.oilDrumExplosionHasCompleted = false;
 	if (!state.oilDrumExplosionFrameTextures) {
 		state.oilDrumExplosionFrameTextures = [];
-	}
-	ensureOilDrumBaseTransform(sprite);
-}
-
-function resolveTextureCoverageFromUserData(
-	texture: THREE.Texture,
-): number | null {
-	const userDataCoverage = (
-		texture.userData as { oilDrumVisibleCoverageRatio?: unknown }
-	).oilDrumVisibleCoverageRatio;
-	if (
-		typeof userDataCoverage === 'number' &&
-		Number.isFinite(userDataCoverage) &&
-		userDataCoverage > 0
-	) {
-		return userDataCoverage;
-	}
-
-	return null;
-}
-
-function applyOilDrumFireScaleCompensation(params: {
-	sprite: THREE.Sprite;
-	defaultTexture?: THREE.Texture;
-	fireTexture?: THREE.Texture;
-	logger?: OilDrumLogger;
-}): void {
-	if (!params.defaultTexture || !params.fireTexture) {
-		return;
-	}
-
-	const state = getOilDrumSpriteState(params.sprite);
-	ensureOilDrumBaseTransform(params.sprite);
-	const defaultCoverage = resolveTextureCoverageFromUserData(
-		params.defaultTexture,
-	);
-	const fireCoverage = resolveTextureCoverageFromUserData(params.fireTexture);
-	if (!defaultCoverage || !fireCoverage) {
-		return;
-	}
-
-	const clampedScaleMultiplier = resolveClampedOilDrumScaleMultiplier(
-		defaultCoverage,
-		fireCoverage,
-	);
-	if (clampedScaleMultiplier === null) {
-		return;
-	}
-
-	const baseScale = state.oilDrumBaseScale as {
-		x: number;
-		y: number;
-		z: number;
-	};
-	const basePosition = state.oilDrumBasePosition as {
-		x: number;
-		y: number;
-		z: number;
-	};
-	const nextScaleY = baseScale.y * clampedScaleMultiplier;
-	params.sprite.scale.set(
-		baseScale.x * clampedScaleMultiplier,
-		nextScaleY,
-		baseScale.z,
-	);
-	params.sprite.position.y = basePosition.y + (nextScaleY - baseScale.y) / 2;
-
-	params.logger?.info?.('oil.drum.fire.scale.compensated', {
-		scaleMultiplier: clampedScaleMultiplier,
-	});
-}
-
-function ensureOilDrumBaseTransform(sprite: THREE.Sprite): void {
-	const state = getOilDrumSpriteState(sprite);
-	if (state.oilDrumBaseScale) {
-		if (!state.oilDrumBasePosition) {
-			state.oilDrumBasePosition = {
-				x: sprite.position.x,
-				y: sprite.position.y,
-				z: sprite.position.z,
-			};
-		}
-		return;
-	}
-
-	state.oilDrumBaseScale = {
-		x: sprite.scale.x,
-		y: sprite.scale.y,
-		z: sprite.scale.z,
-	};
-	state.oilDrumBasePosition = {
-		x: sprite.position.x,
-		y: sprite.position.y,
-		z: sprite.position.z,
-	};
-}
-
-function resolveClampedOilDrumScaleMultiplier(
-	defaultCoverage: number,
-	fireCoverage: number,
-): number | null {
-	const scaleMultiplier = Math.sqrt(defaultCoverage / fireCoverage);
-	if (!Number.isFinite(scaleMultiplier) || scaleMultiplier <= 0) {
-		return null;
-	}
-
-	return Math.min(3, Math.max(1, scaleMultiplier));
-}
-
-function restoreOilDrumDefaultScale(sprite: THREE.Sprite): void {
-	const state = getOilDrumSpriteState(sprite);
-	const baseScale = state.oilDrumBaseScale;
-	const basePosition = state.oilDrumBasePosition;
-	if (!baseScale) {
-		return;
-	}
-
-	sprite.scale.set(baseScale.x, baseScale.y, baseScale.z);
-	if (basePosition) {
-		sprite.position.set(basePosition.x, basePosition.y, basePosition.z);
 	}
 }
 
@@ -486,12 +377,6 @@ function applyInitialOilDrumFireTexture(params: {
 
 	spriteMaterial.map = params.fireTexture;
 	spriteMaterial.needsUpdate = true;
-	applyOilDrumFireScaleCompensation({
-		sprite: params.sprite,
-		defaultTexture: state.oilDrumDefaultTexture,
-		fireTexture: params.fireTexture,
-		logger: params.logger,
-	});
 }
 
 function finalizeOilDrumFireVisualUpdate(
@@ -512,47 +397,6 @@ function resolveOilDrumSpriteMaterial(
 	return spriteMaterial instanceof THREE.SpriteMaterial ? spriteMaterial : null;
 }
 
-function applyDestroyedSprite(params: {
-	wasDestroyed: boolean;
-	sprite?: THREE.Sprite;
-	textureLoader?: OilDrumTextureLoaderLike;
-	logger?: OilDrumLogger;
-}): void {
-	if (!params.wasDestroyed || !params.sprite) {
-		return;
-	}
-
-	const textureLoader = params.textureLoader ?? new THREE.TextureLoader();
-	const texture = textureLoader.load(
-		DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH,
-		undefined,
-		undefined,
-		(error) => {
-			params.logger?.warn?.('oil.drum.destroyed.asset.load.failed', {
-				assetUrl: DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH,
-				error,
-			});
-		},
-	);
-	configureOilDrumSpriteTexture(
-		texture,
-		DEFAULT_OIL_DRUM_VISIBLE_COVERAGE_RATIO,
-	);
-
-	const spriteMaterial = params.sprite.material;
-	if (spriteMaterial instanceof THREE.SpriteMaterial) {
-		spriteMaterial.map = texture;
-		spriteMaterial.needsUpdate = true;
-	}
-	restoreOilDrumDefaultScale(params.sprite);
-	setOilDrumVisualState(params.sprite, 'destroyed');
-	resetOilDrumFireAnimation(params.sprite);
-
-	params.logger?.info?.('oil.drum.destroyed.visual.updated', {
-		assetUrl: DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH,
-	});
-}
-
 function applyOilDrumExplosionSprite(params: {
 	wasDestroyed: boolean;
 	sprite?: THREE.Sprite;
@@ -563,7 +407,12 @@ function applyOilDrumExplosionSprite(params: {
 		return;
 	}
 
-	if (getOilDrumVisualState(params.sprite) === 'destroyed') {
+	const state = getOilDrumSpriteState(params.sprite);
+	if (
+		getOilDrumVisualState(params.sprite) === 'destroyed' ||
+		state.oilDrumExplosionHasStarted ||
+		state.oilDrumExplosionHasCompleted
+	) {
 		return;
 	}
 
@@ -571,7 +420,6 @@ function applyOilDrumExplosionSprite(params: {
 		textureLoader: params.textureLoader,
 		logger: params.logger,
 	});
-	const state = getOilDrumSpriteState(params.sprite);
 	state.oilDrumExplosionFrameTextures = frameTextures;
 
 	const usableExplosionTextures = resolveOilDrumUsableExplosionFrameTextures(
@@ -580,13 +428,15 @@ function applyOilDrumExplosionSprite(params: {
 	applyOilDrumExplosionStartTexture(
 		params.sprite,
 		state,
-		usableExplosionTextures[0],
-		params.logger,
+		usableExplosionTextures[
+			resolveOilDrumExplosionStartFrameIndex(usableExplosionTextures.length)
+		],
 	);
 
 	setOilDrumVisualState(params.sprite, 'exploding');
 	resetOilDrumFireAnimation(params.sprite);
 	resetOilDrumExplosionAnimation(params.sprite);
+	state.oilDrumExplosionHasStarted = true;
 	params.logger?.info?.('oil.drum.explosion.visual.updated', {
 		assetUrls: [...DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS],
 	});
@@ -596,7 +446,6 @@ function applyOilDrumExplosionStartTexture(
 	sprite: THREE.Sprite,
 	state: OilDrumSpriteState,
 	explosionTexture: THREE.Texture | undefined,
-	logger?: OilDrumLogger,
 ): void {
 	if (!explosionTexture) {
 		return;
@@ -611,12 +460,6 @@ function applyOilDrumExplosionStartTexture(
 	}
 	spriteMaterial.map = explosionTexture;
 	spriteMaterial.needsUpdate = true;
-	applyOilDrumFireScaleCompensation({
-		sprite,
-		defaultTexture: state.oilDrumDefaultTexture,
-		fireTexture: explosionTexture,
-		logger,
-	});
 }
 
 export function applyOilDrumHit(params: {
@@ -806,7 +649,7 @@ export function advanceOilDrumFireAnimation(params: {
 
 	const elapsedSeconds =
 		(state.oilDrumFireElapsedSeconds ?? 0) + Math.max(0, params.deltaSeconds);
-	const frame = Math.floor(elapsedSeconds * fps) % frameCount;
+	const frame = Math.min(frameCount - 1, Math.floor(elapsedSeconds * fps));
 
 	state.oilDrumFireElapsedSeconds = elapsedSeconds;
 	state.oilDrumFireFrame = frame;
@@ -816,11 +659,6 @@ export function advanceOilDrumFireAnimation(params: {
 		spriteMaterial.map = nextTexture;
 		spriteMaterial.needsUpdate = true;
 	}
-	applyOilDrumFireScaleCompensation({
-		sprite,
-		defaultTexture: state.oilDrumDefaultTexture,
-		fireTexture: nextTexture,
-	});
 }
 
 export function advanceOilDrumExplosionAnimation(params: {
@@ -851,12 +689,7 @@ export function advanceOilDrumExplosionAnimation(params: {
 		params,
 	);
 	if (!explosionAnimationState) {
-		applyDestroyedSprite({
-			wasDestroyed: true,
-			sprite,
-			textureLoader: params.textureLoader,
-			logger: params.logger,
-		});
+		setOilDrumVisualState(sprite, 'destroyed');
 		return;
 	}
 
@@ -866,7 +699,11 @@ export function advanceOilDrumExplosionAnimation(params: {
 	const elapsedSeconds =
 		(state.oilDrumExplosionElapsedSeconds ?? 0) +
 		Math.max(0, params.deltaSeconds);
-	const frame = Math.min(frameCount - 1, Math.floor(elapsedSeconds * fps));
+	const startFrameIndex = resolveOilDrumExplosionStartFrameIndex(frameCount);
+	const frame = Math.min(
+		frameCount - 1,
+		startFrameIndex + Math.floor(elapsedSeconds * fps),
+	);
 
 	state.oilDrumExplosionElapsedSeconds = elapsedSeconds;
 	state.oilDrumExplosionFrame = frame;
@@ -878,13 +715,31 @@ export function advanceOilDrumExplosionAnimation(params: {
 	}
 
 	if (frame >= frameCount - 1) {
-		applyDestroyedSprite({
-			wasDestroyed: true,
-			sprite,
-			textureLoader: params.textureLoader,
-			logger: params.logger,
-		});
+		state.oilDrumExplosionHasCompleted = true;
+		setOilDrumVisualState(sprite, 'destroyed');
 	}
+}
+
+function resolveOilDrumExplosionStartFrameIndex(frameCount: number): number {
+	return Math.min(
+		DEFAULT_OIL_DRUM_EXPLOSION_START_FRAME_INDEX,
+		Math.max(0, frameCount - 1),
+	);
+}
+
+export function hasReachedOilDrumExplosionSoundCue(
+	sprite: THREE.Sprite,
+	startFrameIndex: number = DEFAULT_OIL_DRUM_EXPLOSION_SOUND_START_FRAME_INDEX,
+): boolean {
+	const visualState = getOilDrumVisualState(sprite);
+	if (visualState !== 'exploding' && visualState !== 'destroyed') {
+		return false;
+	}
+
+	const normalizedStartFrame = Math.max(0, Math.floor(startFrameIndex));
+	const state = getOilDrumSpriteState(sprite);
+	const currentFrame = state.oilDrumExplosionFrame ?? 0;
+	return currentFrame >= normalizedStartFrame;
 }
 
 function canAdvanceOilDrumExplosionAnimation(params: {
@@ -895,6 +750,9 @@ function canAdvanceOilDrumExplosionAnimation(params: {
 		return false;
 	}
 	if (params.health.currentHealth > 0) {
+		return false;
+	}
+	if (getOilDrumSpriteState(params.sprite).oilDrumExplosionHasCompleted) {
 		return false;
 	}
 	return getOilDrumVisualState(params.sprite) !== 'destroyed';
@@ -975,7 +833,6 @@ export function addDefaultOilDrumEntityToScene(config: {
 	const movementCollider = createOilDrumMovementCollider(spawn);
 	const health = createOilDrumHealthState();
 	sprite.position.set(spawn.x, spawn.y, spawn.z);
-	ensureOilDrumBaseTransform(sprite);
 	config.scene.add(sprite);
 	return {
 		sprite,

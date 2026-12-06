@@ -19,6 +19,7 @@ describe('Acceptance: Oil drum burn damage and explosion lifecycle', () => {
 			health: { currentHealth: 30, maxHealth: 100 },
 			sprite,
 			deltaSeconds: 1,
+			damagePerSecond: 5,
 		});
 
 		expect(burn.health.currentHealth).toBe(25);
@@ -33,11 +34,13 @@ describe('Acceptance: Oil drum burn damage and explosion lifecycle', () => {
 			health: { currentHealth: 30, maxHealth: 100 },
 			sprite,
 			deltaSeconds: 0.5,
+			damagePerSecond: 5,
 		});
 		const secondHalf = advanceOilDrumBurnDamage({
 			health: firstHalf.health,
 			sprite,
 			deltaSeconds: 0.5,
+			damagePerSecond: 5,
 		});
 
 		expect(firstHalf.health.currentHealth).toBe(30);
@@ -76,15 +79,18 @@ describe('Acceptance: Oil drum burn damage and explosion lifecycle', () => {
 
 	it('Explosion animation advances and then completes once', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS).toHaveLength(81);
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS[0]).toContain(
+			'barrel_frames/barrel_001.png',
+		);
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS[80]).toContain(
+			'barrel_frames/barrel_081.png',
+		);
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn(
 			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
-				if (url.includes('oil_drum_destroyed.png')) {
-					return destroyedTexture;
-				}
 				const textureIndex =
 					DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 				const texture = explosionTextures[Math.max(0, textureIndex)];
@@ -114,7 +120,7 @@ describe('Acceptance: Oil drum burn damage and explosion lifecycle', () => {
 			(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState,
 		).toBe('destroyed');
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 	});
 

@@ -264,6 +264,10 @@ const oilDrumEntityMocks = vi.hoisted(() => ({
 	),
 	advanceOilDrumExplosionAnimation: vi.fn(),
 	advanceOilDrumFireAnimation: vi.fn(),
+	hasReachedOilDrumExplosionSoundCue: vi.fn(
+		(sprite: { userData?: { oilDrumExplosionCueReached?: boolean } }) =>
+			Boolean(sprite.userData?.oilDrumExplosionCueReached),
+	),
 	applyOilDrumHit: vi.fn(
 		(params: {
 			health: { currentHealth: number; maxHealth: number };
@@ -448,6 +452,8 @@ vi.mock('./app/oilDrumEntity', () => ({
 	advanceOilDrumExplosionAnimation:
 		oilDrumEntityMocks.advanceOilDrumExplosionAnimation,
 	advanceOilDrumFireAnimation: oilDrumEntityMocks.advanceOilDrumFireAnimation,
+	hasReachedOilDrumExplosionSoundCue:
+		oilDrumEntityMocks.hasReachedOilDrumExplosionSoundCue,
 	applyOilDrumHit: oilDrumEntityMocks.applyOilDrumHit,
 	addDefaultOilDrumEntityToScene:
 		oilDrumEntityMocks.addDefaultOilDrumEntityToScene,
@@ -1542,7 +1548,7 @@ describe('bootstrap runtime wiring', () => {
 		);
 	});
 
-	it('keeps movement collider but deactivates projectile collider after lethal bullet impacts', async () => {
+	it('deactivates both movement and projectile colliders after lethal bullet impacts', async () => {
 		runtimeMocks.stepProjectiles.mockReturnValueOnce({
 			activeProjectiles: [],
 			impacts: [
@@ -1582,13 +1588,7 @@ describe('bootstrap runtime wiring', () => {
 
 		expect(runtimeMocks.applyFrameMovement).toHaveBeenLastCalledWith(
 			expect.objectContaining({
-				entityColliders: [
-					expect.objectContaining({
-						x: 1.25,
-						z: 2.25,
-						radius: 0.75,
-					}),
-				],
+				entityColliders: [],
 			}),
 		);
 		expect(runtimeMocks.stepProjectiles).toHaveBeenLastCalledWith(
@@ -1937,6 +1937,7 @@ describe('bootstrap runtime wiring', () => {
 		runtimeMocks.createOilDrumExplosionSoundPlayer.mockReturnValueOnce(
 			explosionSoundPlayer,
 		);
+		oilDrumEntityMocks.hasReachedOilDrumExplosionSoundCue.mockReturnValue(false);
 		oilDrumEntityMocks.addDefaultOilDrumEntityToScene.mockReturnValueOnce({
 			sprite: {
 				name: 'oil-drum-entity',
@@ -1976,6 +1977,11 @@ describe('bootstrap runtime wiring', () => {
 			activeProjectiles: [],
 			impacts: [],
 		});
+		animationFrame?.();
+
+		expect(explosionSoundPlayer.play).not.toHaveBeenCalled();
+
+		oilDrumEntityMocks.hasReachedOilDrumExplosionSoundCue.mockReturnValue(true);
 		animationFrame?.();
 
 		expect(explosionSoundPlayer.play).toHaveBeenCalledTimes(1);

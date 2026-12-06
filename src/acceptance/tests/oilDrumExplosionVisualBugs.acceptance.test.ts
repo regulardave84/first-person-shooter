@@ -23,12 +23,8 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn(
 			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
-				if (url.includes('oil_drum_destroyed.png')) {
-					return destroyedTexture;
-				}
 				const fireIndex =
 					DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS.indexOf(url);
 				if (fireIndex >= 0) {
@@ -75,9 +71,9 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 
 		const material = sprite.material as THREE.SpriteMaterial;
 		expect(material.alphaTest).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_ALPHA_TEST);
-		expect(defaultTexture.wrapS).toBe(THREE.ClampToEdgeWrapping);
-		expect(defaultTexture.wrapT).toBe(THREE.ClampToEdgeWrapping);
-		expect(defaultTexture.generateMipmaps).toBe(false);
+		expect(fireTextures[0]?.wrapS).toBe(THREE.ClampToEdgeWrapping);
+		expect(fireTextures[0]?.wrapT).toBe(THREE.ClampToEdgeWrapping);
+		expect(fireTextures[0]?.generateMipmaps).toBe(false);
 		expect(explosionTextures[0]?.wrapS).toBe(THREE.ClampToEdgeWrapping);
 		expect(explosionTextures[0]?.wrapT).toBe(THREE.ClampToEdgeWrapping);
 	});
@@ -121,9 +117,7 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 			sprite,
 			textureLoader: { load },
 		});
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 
 		const destroyedHit = applyOilDrumHit({
 			health: fireHit.health,
@@ -133,9 +127,7 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 			textureLoader: { load },
 		});
 		expect(destroyedHit.health.currentHealth).toBe(0);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 
 		advanceOilDrumExplosionAnimation({
 			health: destroyedHit.health,
@@ -143,12 +135,10 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 			deltaSeconds: 1 / DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS,
 			textureLoader: { load },
 		});
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 	});
 
-	it('Explosion completion still transitions to destroyed baseline', () => {
+	it('Explosion completion keeps final frame on destroyed baseline', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		sprite.position.set(0, 1, 0);
 		sprite.scale.set(
@@ -168,12 +158,8 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn(
 			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
-				if (url.includes('oil_drum_destroyed.png')) {
-					return destroyedTexture;
-				}
 				if (url.includes('oil_drum_burning')) {
 					return fireTexture;
 				}
@@ -213,7 +199,7 @@ describe('Acceptance: Oil drum explosion visual bug fixes', () => {
 		).toBe('destroyed');
 		expect(sprite.position.y).toBeCloseTo(1);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 	});
 });

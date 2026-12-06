@@ -25,6 +25,7 @@ import {
 	advanceOilDrumFireAnimation,
 	addDefaultOilDrumEntityToScene,
 	applyOilDrumHit,
+	hasReachedOilDrumExplosionSoundCue,
 } from './oilDrumEntity';
 import { initializeHealthHud } from './healthHud';
 import { initializeWeaponHud, triggerWeaponHudRecoil } from './weaponHud';
@@ -253,6 +254,8 @@ const oilDrumProjectileCollider = createEntityCollider({
 });
 const activeOilDrumProjectileColliders = [oilDrumProjectileCollider];
 const noEntityProjectileColliders: ReturnType<typeof createEntityCollider>[] = [];
+const activeOilDrumMovementColliders = [oilDrumEntity.movementCollider];
+const noMovementColliders: typeof activeOilDrumMovementColliders = [];
 const bulletHoleManager = createBulletHoleManager({
 	scene,
 	logger: {
@@ -463,12 +466,20 @@ document.addEventListener('mousemove', (event) => {
 
 const clock = new THREE.Clock();
 
+function isOilDrumExplosionCueReached(): boolean {
+	if (oilDrumHealth.currentHealth > 0) {
+		return false;
+	}
+
+	return hasReachedOilDrumExplosionSoundCue(oilDrumEntity.sprite);
+}
+
 function syncOilDrumAudioState(): void {
 	const fireThresholdHealth = oilDrumHealth.maxHealth * 0.5;
 	const isOilDrumOnFire =
 		oilDrumHealth.currentHealth > 0 &&
 		oilDrumHealth.currentHealth < fireThresholdHealth;
-	const isOilDrumExploding = oilDrumHealth.currentHealth <= 0;
+	const isOilDrumExplosionSoundCueReached = isOilDrumExplosionCueReached();
 
 	if (isOilDrumOnFire && !hasOilDrumFireSoundPlayed) {
 		oilDrumFireSound.play();
@@ -478,12 +489,12 @@ function syncOilDrumAudioState(): void {
 		hasOilDrumFireSoundPlayed = false;
 	}
 
-	if (isOilDrumExploding && !hasOilDrumExplosionSoundPlayed) {
+	if (isOilDrumExplosionSoundCueReached && !hasOilDrumExplosionSoundPlayed) {
 		oilDrumFireSound.stop();
 		oilDrumExplosionSound.play();
 		hasOilDrumExplosionSoundPlayed = true;
 	}
-	if (!isOilDrumExploding) {
+	if (!isOilDrumExplosionSoundCueReached) {
 		hasOilDrumExplosionSoundPlayed = false;
 	}
 }
@@ -522,7 +533,9 @@ function animate() {
 		logger: runtimeLogger,
 		jumpState,
 		groundY: PLAYER_HEIGHT,
-		entityColliders: [oilDrumEntity.movementCollider],
+		entityColliders: isOilDrumActive
+			? activeOilDrumMovementColliders
+			: noMovementColliders,
 	});
 	const horizontalMovementDelta = Math.hypot(
 		nextPosition.x - camera.position.x,

@@ -9,8 +9,8 @@ import { resolveHorizontalMovement } from '../../fpsRuntime';
 
 describe('Acceptance: Oil drum collision blocks player movement', () => {
 	it('Oil drum exports a stable collider size contract', () => {
-		expect(DEFAULT_OIL_DRUM_COLLIDER_RADIUS).toBeCloseTo(0.75);
-		expect(DEFAULT_OIL_DRUM_COLLIDER_HEIGHT).toBeCloseTo(2.25);
+		expect(DEFAULT_OIL_DRUM_COLLIDER_RADIUS).toBeCloseTo(1.8);
+		expect(DEFAULT_OIL_DRUM_COLLIDER_HEIGHT).toBeCloseTo(4.4);
 	});
 
 	it('Oil drum collider is created at spawn position', () => {
@@ -36,9 +36,9 @@ describe('Acceptance: Oil drum collision blocks player movement', () => {
 			z: 2,
 			radius: DEFAULT_OIL_DRUM_COLLIDER_RADIUS,
 			minY: 0,
-			maxY: 2.2,
+			maxY: DEFAULT_OIL_DRUM_COLLIDER_HEIGHT,
 		};
-		const playerStart = { x: 0, y: 1.6, z: 2 };
+		const playerStart = { x: -1, y: 1.6, z: 2 };
 
 		const resolved = resolveHorizontalMovement(
 			playerStart,
