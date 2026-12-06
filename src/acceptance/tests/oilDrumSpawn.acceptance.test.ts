@@ -8,8 +8,10 @@ import {
 } from '../../app/oilDrumEntity';
 
 describe('Acceptance: Oil drum sprite appears near the player at game start', () => {
-	it('Oil drum sprite asset path uses oil_drum.png', () => {
-		expect(DEFAULT_OIL_DRUM_SPRITE_ASSET_PATH).toContain('oil_drum.png');
+	it('Oil drum sprite asset path uses non-flame idle barrel_000.png', () => {
+		expect(DEFAULT_OIL_DRUM_SPRITE_ASSET_PATH).toContain(
+			'barrel_frames/barrel_000.png',
+		);
 	});
 
 	it('Oil drum is added to the scene on bootstrap', () => {

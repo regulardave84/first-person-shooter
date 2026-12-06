@@ -49,27 +49,33 @@ describe('Acceptance: Oil drum sound effects', () => {
 		let hasOilDrumFireSoundPlayed = false;
 		let hasOilDrumExplosionSoundPlayed = false;
 		let currentHealth = 100;
+		let hasReachedExplosionCue = false;
+
+		const isOilDrumOnFire = (health: number) => health > 0 && health < 50;
+		const isExplosionCueReached = (health: number, cueReached: boolean) =>
+			health <= 0 && cueReached;
 
 		const syncOilDrumAudioState = () => {
-			const fireThresholdHealth = 50;
-			const isOilDrumOnFire =
-				currentHealth > 0 && currentHealth < fireThresholdHealth;
-			const isOilDrumExploding = currentHealth <= 0;
+			const oilDrumOnFire = isOilDrumOnFire(currentHealth);
+			const oilDrumExplosionCueReached = isExplosionCueReached(
+				currentHealth,
+				hasReachedExplosionCue,
+			);
 
-			if (isOilDrumOnFire && !hasOilDrumFireSoundPlayed) {
+			if (oilDrumOnFire && !hasOilDrumFireSoundPlayed) {
 				firePlayer.play();
 				hasOilDrumFireSoundPlayed = true;
 			}
-			if (!isOilDrumOnFire) {
+			if (!oilDrumOnFire) {
 				hasOilDrumFireSoundPlayed = false;
 			}
 
-			if (isOilDrumExploding && !hasOilDrumExplosionSoundPlayed) {
+			if (oilDrumExplosionCueReached && !hasOilDrumExplosionSoundPlayed) {
 				firePlayer.stop();
 				explosionPlayer.play();
 				hasOilDrumExplosionSoundPlayed = true;
 			}
-			if (!isOilDrumExploding) {
+			if (!oilDrumExplosionCueReached) {
 				hasOilDrumExplosionSoundPlayed = false;
 			}
 		};
@@ -79,6 +85,11 @@ describe('Acceptance: Oil drum sound effects', () => {
 		expect(firePlayer.play).toHaveBeenCalledTimes(1);
 
 		currentHealth = 0;
+		hasReachedExplosionCue = false;
+		syncOilDrumAudioState();
+		expect(explosionPlayer.play).toHaveBeenCalledTimes(0);
+
+		hasReachedExplosionCue = true;
 		syncOilDrumAudioState();
 		expect(explosionPlayer.play).toHaveBeenCalledTimes(1);
 		expect(firePlayer.stop).toHaveBeenCalledTimes(1);

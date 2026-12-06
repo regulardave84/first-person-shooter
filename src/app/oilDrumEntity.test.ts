@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
 	DEFAULT_OIL_DRUM_BURN_DAMAGE_PER_SECOND,
+	DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS,
 	DEFAULT_OIL_DRUM_EXPLOSION_VISIBLE_COVERAGE_RATIO,
 	DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS,
 	DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT,
@@ -13,7 +14,6 @@ import {
 	DEFAULT_OIL_DRUM_BULLET_DAMAGE,
 	DEFAULT_OIL_DRUM_COLLIDER_HEIGHT,
 	DEFAULT_OIL_DRUM_COLLIDER_RADIUS,
-	DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH,
 	DEFAULT_OIL_DRUM_MAX_HEALTH,
 	DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS,
 	DEFAULT_OIL_DRUM_SPAWN_OFFSET,
@@ -28,45 +28,49 @@ import {
 	createOilDrumHealthState,
 	createOilDrumMovementCollider,
 	createOilDrumSprite,
+	hasReachedOilDrumExplosionSoundCue,
 	resolveOilDrumSpawnPosition,
 } from './oilDrumEntity';
 
 describe('oilDrumEntity', () => {
 	it('exports stable sprite defaults', () => {
-		expect(DEFAULT_OIL_DRUM_SPRITE_ASSET_PATH).toContain('oil_drum.png');
-		expect(DEFAULT_OIL_DRUM_DESTROYED_SPRITE_ASSET_PATH).toContain(
-			'oil_drum_destroyed.png',
+		expect(DEFAULT_OIL_DRUM_SPRITE_ASSET_PATH).toContain(
+			'barrel_frames/barrel_000.png',
 		);
-		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS).toHaveLength(8);
+		expect(DEFAULT_OIL_DRUM_BARREL_FRAME_ASSET_PATHS).toHaveLength(81);
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS).toHaveLength(81);
 		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS[0]).toContain(
-			'oil_drum_burning_frames/oil_drum_burning_01.png',
+			'barrel_frames/barrel_001.png',
 		);
-		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS[7]).toContain(
-			'oil_drum_burning_frames/oil_drum_burning_08.png',
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS[80]).toContain(
+			'barrel_frames/barrel_081.png',
 		);
-		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS).toHaveLength(8);
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS).toHaveLength(81);
 		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS[0]).toContain(
-			'oil_drum_explosion_frames/oil_drum_explosion_01.png',
+			'barrel_frames/barrel_001.png',
 		);
-		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS[7]).toContain(
-			'oil_drum_explosion_frames/oil_drum_explosion_08.png',
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS[80]).toContain(
+			'barrel_frames/barrel_081.png',
+		);
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS).toEqual(
+			DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS,
 		);
 		expect(DEFAULT_OIL_DRUM_FIRE_THRESHOLD_RATIO).toBe(0.5);
-		expect(DEFAULT_OIL_DRUM_FIRE_ANIMATION_FRAME_COUNT).toBe(8);
-		expect(DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS).toBe(12);
-		expect(DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT).toBe(8);
-		expect(DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS).toBe(12);
-		expect(DEFAULT_OIL_DRUM_BURN_DAMAGE_PER_SECOND).toBe(5);
+		expect(DEFAULT_OIL_DRUM_FIRE_ANIMATION_FRAME_COUNT).toBe(54);
+		expect(DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS).toBe(15);
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT).toBe(81);
+		expect(DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS).toBe(15);
+		expect(DEFAULT_OIL_DRUM_BURN_DAMAGE_PER_SECOND).toBe(14);
 		expect(DEFAULT_OIL_DRUM_EXPLOSION_VISIBLE_COVERAGE_RATIO).toBe(0.16);
 		expect(DEFAULT_OIL_DRUM_SPRITE_ALPHA_TEST).toBe(0.05);
 		expect(DEFAULT_OIL_DRUM_SPAWN_OFFSET).toEqual({
 			x: 1.25,
-			y: -0.6,
+			y: -0.27,
 			z: -3.75,
 		});
-		expect(DEFAULT_OIL_DRUM_SPRITE_SCALE).toEqual({ x: 1.8, y: 2.2, z: 1 });
-		expect(DEFAULT_OIL_DRUM_COLLIDER_RADIUS).toBeCloseTo(0.75);
-		expect(DEFAULT_OIL_DRUM_COLLIDER_HEIGHT).toBeCloseTo(2.25);
+		expect(DEFAULT_OIL_DRUM_SPRITE_SCALE).toEqual({ x: 3.6, y: 4.4, z: 1 });
+		expect(DEFAULT_OIL_DRUM_COLLIDER_RADIUS).toBeCloseTo(1.8);
+		expect(DEFAULT_OIL_DRUM_COLLIDER_HEIGHT).toBeCloseTo(4.4);
 		expect(DEFAULT_OIL_DRUM_MAX_HEALTH).toBe(100);
 		expect(DEFAULT_OIL_DRUM_BULLET_DAMAGE).toBe(35);
 	});
@@ -86,7 +90,7 @@ describe('oilDrumEntity', () => {
 		const spawn = resolveOilDrumSpawnPosition(playerStartPosition);
 
 		expect(spawn.x).toBeCloseTo(1.25);
-		expect(spawn.y).toBeCloseTo(1);
+		expect(spawn.y).toBeCloseTo(1.33);
 		expect(spawn.z).toBeCloseTo(2.25);
 	});
 
@@ -111,7 +115,7 @@ describe('oilDrumEntity', () => {
 		});
 
 		expect(load).toHaveBeenCalledWith(
-			expect.stringContaining('oil_drum.png'),
+			expect.stringContaining('barrel_frames/barrel_000.png'),
 			undefined,
 			undefined,
 			expect.any(Function),
@@ -151,8 +155,8 @@ describe('oilDrumEntity', () => {
 			x: 1.25,
 			z: 2.25,
 			radius: DEFAULT_OIL_DRUM_COLLIDER_RADIUS,
-			minY: 1 - DEFAULT_OIL_DRUM_COLLIDER_HEIGHT / 2,
-			maxY: 1 + DEFAULT_OIL_DRUM_COLLIDER_HEIGHT / 2,
+			minY: 1.33 - DEFAULT_OIL_DRUM_COLLIDER_HEIGHT / 2,
+			maxY: 1.33 + DEFAULT_OIL_DRUM_COLLIDER_HEIGHT / 2,
 		});
 		expect(added.health).toEqual({
 			currentHealth: 100,
@@ -219,7 +223,7 @@ describe('oilDrumEntity', () => {
 		expect(warn).toHaveBeenCalledWith(
 			'oil.drum.asset.load.failed',
 			expect.objectContaining({
-				assetUrl: expect.stringContaining('oil_drum.png'),
+				assetUrl: expect.stringContaining('barrel_frames/barrel_000.png'),
 			}),
 		);
 	});
@@ -287,11 +291,9 @@ describe('oilDrumEntity', () => {
 			);
 		}
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[0]);
-		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x * 2);
-		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y * 2);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
+		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
+		expect(sprite.position.y).toBeCloseTo(1);
 		expect(
 			(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState,
 		).toBe('fire');
@@ -423,7 +425,7 @@ describe('oilDrumEntity', () => {
 		const explosionTexture = new THREE.Texture();
 		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn((url: string) => {
-			if (url.includes('oil_drum_explosion_frames')) {
+			if (url.includes('barrel_frames')) {
 				return explosionTexture;
 			}
 			if (url.includes('oil_drum_destroyed.png')) {
@@ -439,7 +441,7 @@ describe('oilDrumEntity', () => {
 			sprite,
 			textureLoader: { load },
 		});
-		expect(sprite.scale.x).toBeGreaterThan(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
+		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
 
 		const hit = applyOilDrumHit({
 			health: { currentHealth: 35, maxHealth: 100 },
@@ -452,9 +454,7 @@ describe('oilDrumEntity', () => {
 		expect(hit.health.currentHealth).toBe(0);
 		expect(hit.wasRemoved).toBe(false);
 		expect(load).toHaveBeenCalledWith(
-			expect.stringContaining(
-				'oil_drum_explosion_frames/oil_drum_explosion_01.png',
-			),
+			expect.stringContaining('barrel_frames/barrel_001.png'),
 			expect.any(Function),
 			undefined,
 			expect.any(Function),
@@ -465,9 +465,7 @@ describe('oilDrumEntity', () => {
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
 			explosionTexture,
 		);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 
 		advanceOilDrumExplosionAnimation({
 			health: hit.health,
@@ -478,14 +476,8 @@ describe('oilDrumEntity', () => {
 			textureLoader: { load },
 		});
 
-		expect(load).toHaveBeenCalledWith(
-			expect.stringContaining('oil_drum_destroyed.png'),
-			undefined,
-			undefined,
-			expect.any(Function),
-		);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTexture,
 		);
 		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
 		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
@@ -510,23 +502,93 @@ describe('oilDrumEntity', () => {
 
 		expect(firstHalf.didApplyDamage).toBe(false);
 		expect(secondHalf.didApplyDamage).toBe(true);
-		expect(secondHalf.damageApplied).toBe(5);
-		expect(secondHalf.health.currentHealth).toBe(25);
+		expect(secondHalf.damageApplied).toBe(14);
+		expect(secondHalf.health.currentHealth).toBe(16);
 	});
 
-	it('starts explosion from burn damage at zero health and then becomes destroyed', () => {
+	it('does not apply burn damage when health is already zero', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState =
+			'fire';
+
+		const result = advanceOilDrumBurnDamage({
+			health: { currentHealth: 0, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 2,
+		});
+
+		expect(result.didApplyDamage).toBe(false);
+		expect(result.wasRemoved).toBe(false);
+		expect(result.damageApplied).toBe(0);
+		expect(result.health.currentHealth).toBe(0);
+	});
+
+	it('resets burn elapsed accumulator when drum is not in fire state', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		(
+			sprite.userData as {
+				oilDrumVisualState?: string;
+				oilDrumBurnElapsedSeconds?: number;
+			}
+		).oilDrumVisualState = 'default';
+		(
+			sprite.userData as {
+				oilDrumVisualState?: string;
+				oilDrumBurnElapsedSeconds?: number;
+			}
+		).oilDrumBurnElapsedSeconds = 0.75;
+
+		const result = advanceOilDrumBurnDamage({
+			health: { currentHealth: 100, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 0.5,
+		});
+
+		expect(result.didApplyDamage).toBe(false);
+		expect(
+			(
+				sprite.userData as {
+					oilDrumBurnElapsedSeconds?: number;
+				}
+			).oilDrumBurnElapsedSeconds,
+		).toBe(0);
+	});
+
+	it('logs burn-damage details when periodic fire damage is applied', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState =
+			'fire';
+		const info = vi.fn();
+
+		const result = advanceOilDrumBurnDamage({
+			health: { currentHealth: 30, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 1,
+			logger: { info },
+		});
+
+		expect(result.didApplyDamage).toBe(true);
+		expect(result.wasRemoved).toBe(false);
+		expect(info).toHaveBeenCalledWith(
+			'oil.drum.burn.damaged',
+			expect.objectContaining({
+				damageApplied: 14,
+				currentHealth: 16,
+				maxHealth: 100,
+				elapsedWholeSeconds: 1,
+			}),
+		);
+	});
+
+	it('starts explosion from burn damage at zero health and then locks the final frame', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState =
 			'fire';
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn(
 			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
-				if (url.includes('oil_drum_destroyed.png')) {
-					return destroyedTexture;
-				}
 				const textureIndex =
 					DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 				const texture = explosionTextures[Math.max(0, textureIndex)];
@@ -560,7 +622,7 @@ describe('oilDrumEntity', () => {
 			(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState,
 		).toBe('destroyed');
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 
 		const noFurtherBurn = advanceOilDrumBurnDamage({
@@ -607,6 +669,137 @@ describe('oilDrumEntity', () => {
 		expect(
 			(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState,
 		).toBe('destroyed');
+		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
+			explosionTextures[explosionTextures.length - 1],
+		);
+	});
+
+	it('does not advance explosion animation while health is above zero', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		const originalTexture = new THREE.Texture();
+		(sprite.material as THREE.SpriteMaterial).map = originalTexture;
+		(
+			sprite.userData as {
+				oilDrumVisualState?: string;
+				oilDrumExplosionElapsedSeconds?: number;
+			}
+		).oilDrumVisualState = 'exploding';
+
+		advanceOilDrumExplosionAnimation({
+			health: { currentHealth: 10, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 1,
+		});
+
+		expect((sprite.material as THREE.SpriteMaterial).map).toBe(originalTexture);
+		expect(
+			(
+				sprite.userData as {
+					oilDrumExplosionElapsedSeconds?: number;
+				}
+			).oilDrumExplosionElapsedSeconds,
+		).toBeUndefined();
+	});
+
+	it('marks visual state destroyed when explosion animation reaches final frame', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
+			() => new THREE.Texture(),
+		);
+		const load = vi.fn(
+			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
+				const textureIndex =
+					DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
+				const texture = explosionTextures[Math.max(0, textureIndex)];
+				onLoad?.(texture);
+				return texture;
+			},
+		);
+
+		applyOilDrumHit({
+			health: { currentHealth: 5, maxHealth: 100 },
+			source: 'bullet',
+			bulletDamage: 35,
+			sprite,
+			textureLoader: { load },
+		});
+
+		advanceOilDrumExplosionAnimation({
+			health: { currentHealth: 0, maxHealth: 100 },
+			sprite,
+			deltaSeconds:
+				DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FRAME_COUNT /
+				DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS,
+			textureLoader: { load },
+		});
+
+		expect(
+			(sprite.userData as { oilDrumVisualState?: string }).oilDrumVisualState,
+		).toBe('destroyed');
+		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
+			explosionTextures[explosionTextures.length - 1],
+		);
+	});
+
+	it('resolves explosion sound cue from explosion frame progression', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
+			() => new THREE.Texture(),
+		);
+		const load = vi.fn(
+			(url: string, onLoad?: (texture: THREE.Texture) => void) => {
+				const textureIndex =
+					DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
+				const texture = explosionTextures[Math.max(0, textureIndex)];
+				onLoad?.(texture);
+				return texture;
+			},
+		);
+
+		expect(hasReachedOilDrumExplosionSoundCue(sprite)).toBe(false);
+
+		applyOilDrumHit({
+			health: { currentHealth: 5, maxHealth: 100 },
+			source: 'bullet',
+			bulletDamage: 35,
+			sprite,
+			textureLoader: { load },
+		});
+
+		advanceOilDrumExplosionAnimation({
+			health: { currentHealth: 0, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 0,
+			textureLoader: { load },
+		});
+		expect(hasReachedOilDrumExplosionSoundCue(sprite, 55)).toBe(false);
+		expect(hasReachedOilDrumExplosionSoundCue(sprite)).toBe(true);
+
+		advanceOilDrumExplosionAnimation({
+			health: { currentHealth: 0, maxHealth: 100 },
+			sprite,
+			deltaSeconds: 2 / DEFAULT_OIL_DRUM_EXPLOSION_ANIMATION_FPS,
+			textureLoader: { load },
+		});
+		expect(hasReachedOilDrumExplosionSoundCue(sprite, 55)).toBe(true);
+	});
+
+	it('returns false for explosion sound cue when sprite is not exploding/destroyed', () => {
+		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+		(
+			sprite.userData as {
+				oilDrumVisualState?: string;
+				oilDrumExplosionFrame?: number;
+			}
+		).oilDrumVisualState = 'fire';
+		(
+			sprite.userData as {
+				oilDrumVisualState?: string;
+				oilDrumExplosionFrame?: number;
+			}
+		).oilDrumExplosionFrame = 999;
+
+		expect(hasReachedOilDrumExplosionSoundCue(sprite, 0)).toBe(false);
 	});
 
 	it('keeps explosion frames floor-aligned while animation advances', () => {
@@ -649,7 +842,7 @@ describe('oilDrumEntity', () => {
 			textureLoader: { load },
 		});
 		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
+			1,
 		);
 
 		const exploded = applyOilDrumHit({
@@ -661,7 +854,7 @@ describe('oilDrumEntity', () => {
 		});
 		expect(exploded.health.currentHealth).toBe(0);
 		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
+			1,
 		);
 
 		advanceOilDrumExplosionAnimation({
@@ -671,7 +864,7 @@ describe('oilDrumEntity', () => {
 			textureLoader: { load },
 		});
 		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
+			1,
 		);
 	});
 
@@ -741,9 +934,7 @@ describe('oilDrumEntity', () => {
 		});
 
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[1]);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 	});
 
 	it('does not advance fire animation when visual state is not fire', () => {
@@ -839,7 +1030,7 @@ describe('oilDrumEntity', () => {
 			'oil.drum.fire.visual.updated',
 			expect.objectContaining({
 				assetUrls: expect.arrayContaining([
-					expect.stringContaining('oil_drum_burning_01.png'),
+					expect.stringContaining('barrel_001.png'),
 				]),
 			}),
 		);
@@ -870,7 +1061,7 @@ describe('oilDrumEntity', () => {
 			'oil.drum.explosion.visual.updated',
 			expect.objectContaining({
 				assetUrls: expect.arrayContaining([
-					expect.stringContaining('oil_drum_explosion_01.png'),
+					expect.stringContaining('barrel_001.png'),
 				]),
 			}),
 		);

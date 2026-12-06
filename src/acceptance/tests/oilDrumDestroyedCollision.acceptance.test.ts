@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
 	DEFAULT_OIL_DRUM_COLLIDER_RADIUS,
+	DEFAULT_OIL_DRUM_COLLIDER_HEIGHT,
 	addDefaultOilDrumEntityToScene,
 	applyOilDrumHit,
 } from '../../app/oilDrumEntity';
 import { resolveHorizontalMovement } from '../../fpsRuntime';
 
-describe('Acceptance: Destroyed oil drum preserves movement collision', () => {
+describe('Acceptance: Destroyed oil drum becomes non-interactive', () => {
 	it('Destroyed oil drum keeps same movement collider after health reaches zero', () => {
 		const scene = new THREE.Scene();
 		const textureLoader = { load: vi.fn(() => new THREE.Texture()) };
@@ -30,45 +31,53 @@ describe('Acceptance: Destroyed oil drum preserves movement collision', () => {
 		expect(added.movementCollider).toEqual(colliderBefore);
 	});
 
-	it('Destroyed oil drum still blocks player movement in walking, running, and jumping attempts', () => {
+	it('Destroyed oil drum can be excluded from movement collision once non-interactive', () => {
 		const collider = {
 			x: 2,
 			z: 2,
 			radius: DEFAULT_OIL_DRUM_COLLIDER_RADIUS,
 			minY: 0,
-			maxY: 2.25,
+			maxY: DEFAULT_OIL_DRUM_COLLIDER_HEIGHT,
 		};
-		const minAllowedDistance = 0.9 + collider.radius;
+		const playerStart = { x: -1, y: 1.6, z: 2 };
+		const walkingRequested = { x: 2, y: 1.6, z: 2 };
+		const runningRequested = { x: 2.6, y: 1.6, z: 2 };
+		const jumpingRequested = { x: 2.6, y: 3.2, z: 2 };
 
 		const walking = resolveHorizontalMovement(
-			{ x: 0, y: 1.6, z: 2 },
-			{ x: 2, y: 1.6, z: 2 },
+			playerStart,
+			walkingRequested,
 			[],
 			0.9,
-			[collider],
+			[],
 		);
 		const running = resolveHorizontalMovement(
-			{ x: 0, y: 1.6, z: 2 },
-			{ x: 2.6, y: 1.6, z: 2 },
+			playerStart,
+			runningRequested,
 			[],
 			0.9,
-			[collider],
+			[],
 		);
 		const jumping = resolveHorizontalMovement(
-			{ x: 0, y: 3.2, z: 2 },
-			{ x: 2.6, y: 3.2, z: 2 },
+			playerStart,
+			jumpingRequested,
+			[],
+			0.9,
+			[],
+		);
+
+		expect(walking).toEqual(walkingRequested);
+		expect(running).toEqual(runningRequested);
+		expect(jumping).toEqual(jumpingRequested);
+
+		const blockedWhenStillRegistered = resolveHorizontalMovement(
+			playerStart,
+			walkingRequested,
 			[],
 			0.9,
 			[collider],
 		);
-
-		for (const resolved of [walking, running, jumping]) {
-			const distance = Math.hypot(
-				resolved.x - collider.x,
-				resolved.z - collider.z,
-			);
-			expect(distance).toBeGreaterThanOrEqual(minAllowedDistance);
-		}
+		expect(blockedWhenStillRegistered).not.toEqual(walkingRequested);
 	});
 
 	it('Destroyed oil drum receives no additional bullet damage', () => {

@@ -80,6 +80,11 @@ Execution model defaults:
 - `npm run build`
 - `npm run test:mutation:branch` with score >= 80% when implementation source files changed; otherwise report `SKIPPED`
 
+## Manual QA gate
+
+- Manual QA handoff is allowed only after hardener reports `PASS` (or `SKIPPED` with explicit skip reason and evidence).
+- Do not request or run manual QA while hardener is `BLOCKED` or `FAILED`.
+
 ## Final report format
 
 Include:

@@ -3,10 +3,10 @@ Feature: Oil drum sprite appears near the player at game start
   I want to see an oil drum prop near my starting position
   So that the world includes a nearby point-of-interest immediately
 
-  Scenario: Oil drum sprite asset path uses oil_drum.png
+  Scenario: Oil drum sprite asset path uses barrel_000.png
     Given the default oil drum sprite asset path constant
     When the oil drum sprite asset path is resolved
-    Then it references "oil_drum.png"
+    Then it references "barrel_000.png"
 
   Scenario: Oil drum is added to the scene on bootstrap
     Given the game bootstrap runs successfully

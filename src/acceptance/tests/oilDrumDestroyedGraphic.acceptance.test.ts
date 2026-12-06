@@ -9,16 +9,12 @@ import {
 } from '../../app/oilDrumEntity';
 
 describe('Acceptance: Oil drum destroyed visual state', () => {
-	it('Oil drum swaps to destroyed sprite at zero health', () => {
+	it('Oil drum stays on the final explosion frame at zero health', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn((url: string) => {
-			if (url.includes('oil_drum_destroyed.png')) {
-				return destroyedTexture;
-			}
 			const explosionIndex =
 				DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 			return explosionTextures[Math.max(0, explosionIndex)];
@@ -42,7 +38,7 @@ describe('Acceptance: Oil drum destroyed visual state', () => {
 
 		expect(hit.health.currentHealth).toBe(0);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 	});
 
@@ -105,7 +101,7 @@ describe('Acceptance: Oil drum destroyed visual state', () => {
 			'oil.drum.explosion.visual.updated',
 			expect.objectContaining({
 				assetUrls: expect.arrayContaining([
-					expect.stringContaining('oil_drum_explosion_01.png'),
+					expect.stringContaining('barrel_001.png'),
 				]),
 			}),
 		);

@@ -86,7 +86,7 @@ describe('Acceptance: Oil drum takes configurable bullet damage', () => {
 			'oil.drum.explosion.visual.updated',
 			expect.objectContaining({
 				assetUrls: expect.arrayContaining([
-					expect.stringContaining('oil_drum_explosion_01.png'),
+					expect.stringContaining('barrel_001.png'),
 				]),
 			}),
 		);
@@ -100,11 +100,9 @@ describe('Acceptance: Oil drum takes configurable bullet damage', () => {
 			textureLoader: { load },
 			logger: { info },
 		});
-		expect(info).toHaveBeenCalledWith(
+		expect(info).not.toHaveBeenCalledWith(
 			'oil.drum.destroyed.visual.updated',
-			expect.objectContaining({
-				assetUrl: expect.stringContaining('oil_drum_destroyed.png'),
-			}),
+			expect.anything(),
 		);
 	});
 });

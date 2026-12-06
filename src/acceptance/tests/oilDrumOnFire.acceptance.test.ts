@@ -32,6 +32,13 @@ describe('Acceptance: Oil drum fire visual below half health', () => {
 		});
 
 		expect(hit.health.currentHealth).toBe(30);
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS).toHaveLength(81);
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS[0]).toContain(
+			'barrel_frames/barrel_001.png',
+		);
+		expect(DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS[80]).toContain(
+			'barrel_frames/barrel_081.png',
+		);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[0]);
 	});
 
@@ -63,6 +70,7 @@ describe('Acceptance: Oil drum fire visual below half health', () => {
 			deltaSeconds: 1 / DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS,
 		});
 
+		expect(DEFAULT_OIL_DRUM_FIRE_ANIMATION_FPS).toBe(15);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[1]);
 	});
 
@@ -127,7 +135,7 @@ describe('Acceptance: Oil drum fire visual below half health', () => {
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(initialTexture);
 	});
 
-	it('Destroyed visual overrides fire visual at zero health', () => {
+	it('Final explosion frame overrides fire visual at zero health', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		const fireTextures = DEFAULT_OIL_DRUM_ON_FIRE_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
@@ -135,11 +143,7 @@ describe('Acceptance: Oil drum fire visual below half health', () => {
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn((url: string) => {
-			if (url.includes('oil_drum_destroyed.png')) {
-				return destroyedTexture;
-			}
 			const explosionTextureIndex =
 				DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 			if (explosionTextureIndex >= 0) {
@@ -175,7 +179,7 @@ describe('Acceptance: Oil drum fire visual below half health', () => {
 
 		expect(destroyed.health.currentHealth).toBe(0);
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 	});
 });

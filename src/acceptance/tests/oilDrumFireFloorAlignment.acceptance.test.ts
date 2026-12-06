@@ -47,10 +47,8 @@ describe('Acceptance: Oil drum fire scaling preserves floor contact', () => {
 			textureLoader: { load },
 		});
 
-		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y * 2);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
+		expect(sprite.position.y).toBeCloseTo(1);
 	});
 
 	it('Fire animation frame changes keep floor alignment', () => {
@@ -98,12 +96,10 @@ describe('Acceptance: Oil drum fire scaling preserves floor contact', () => {
 		});
 
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(fireTextures[1]);
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 	});
 
-	it('Destroyed visual restores default transform baseline', () => {
+	it('Final explosion frame keeps default transform baseline', () => {
 		const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 		sprite.position.set(0, 1, 0);
 		sprite.scale.set(
@@ -123,11 +119,7 @@ describe('Acceptance: Oil drum fire scaling preserves floor contact', () => {
 		const explosionTextures = DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.map(
 			() => new THREE.Texture(),
 		);
-		const destroyedTexture = new THREE.Texture();
 		const load = vi.fn((url: string) => {
-			if (url.includes('oil_drum_destroyed.png')) {
-				return destroyedTexture;
-			}
 			const explosionTextureIndex =
 				DEFAULT_OIL_DRUM_EXPLOSION_FRAME_ASSET_PATHS.indexOf(url);
 			if (explosionTextureIndex >= 0) {
@@ -143,9 +135,7 @@ describe('Acceptance: Oil drum fire scaling preserves floor contact', () => {
 			sprite,
 			textureLoader: { load },
 		});
-		expect(sprite.position.y).toBeCloseTo(
-			1 + DEFAULT_OIL_DRUM_SPRITE_SCALE.y / 2,
-		);
+		expect(sprite.position.y).toBeCloseTo(1);
 
 		const destroyed = applyOilDrumHit({
 			health: belowHalf.health,
@@ -164,7 +154,7 @@ describe('Acceptance: Oil drum fire scaling preserves floor contact', () => {
 		});
 
 		expect((sprite.material as THREE.SpriteMaterial).map).toBe(
-			destroyedTexture,
+			explosionTextures[explosionTextures.length - 1],
 		);
 		expect(sprite.scale.x).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.x);
 		expect(sprite.scale.y).toBeCloseTo(DEFAULT_OIL_DRUM_SPRITE_SCALE.y);
