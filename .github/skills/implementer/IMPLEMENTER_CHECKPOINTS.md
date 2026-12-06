@@ -3475,3 +3475,47 @@ Persistent execution log for the `implementer` skill.
 - Pending manual QA
 
 ---
+
+## Feature: Pistol reload after six shots (feature/pistol-reload)
+
+### Files changed so far
+
+- src/acceptance/features/pistol_reload.acceptance.feature
+- src/runtime/reload.ts (new: magazine/reload state machine)
+- src/runtime/reload.test.ts (new)
+- src/runtime/audio.ts (pistol reload sound player)
+- src/runtime/fpsRuntime.ts (export reload module)
+- src/app/pistolReloadAnimation.ts (new: 19-frame reload animation controller)
+- src/app/pistolReloadAnimation.test.ts (new)
+- src/app/ammoHud.ts (new: ammo counter HUD)
+- src/app/ammoHud.test.ts (new)
+- src/acceptance/tests/pistolReload.acceptance.test.ts (new)
+- src/app/bootstrap.ts (wiring: R key, shot gating, reload advance, HUD sync)
+- src/bootstrap.test.ts (runtime mocks for reload)
+- src/style.css (.ammo-hud)
+
+### Scenario -> test mapping
+
+- Firing consumes magazine rounds -> reload.test.ts + acceptance scenario test
+- Automatic reload after sixth shot -> acceptance "Automatic reload starts after the sixth shot"
+- Manual reload (R) on partial magazine -> acceptance "Manual reload with the R key on a partial magazine"
+- Manual reload ignored when full -> acceptance "Manual reload is ignored when the magazine is full"
+- Fire input ignored while reloading -> acceptance "Fire input is ignored while reloading"
+- Reload animation frames/duration -> pistolReloadAnimation.test.ts + acceptance "Reload animation plays the pistol reload frames"
+- Reload sound plays once -> acceptance "Reload sound plays when a reload starts" + bootstrap beginPistolReloadEffects wiring
+- Completion refills magazine -> acceptance "Reload completion refills the magazine and restores firing"
+- HUD remaining rounds -> ammoHud.test.ts + acceptance "Weapon HUD shows remaining rounds"
+- HUD reloading indicator -> acceptance "Weapon HUD shows reloading indicator during reload"
+
+### Verification status
+
+- Lint: PASS (npm run lint)
+- Tests: PASS (npm run test:all, 250 tests)
+- Build: PASS (npm run build)
+- Cleaner/Hardener: pending
+
+### User review status
+
+- Pending manual QA
+
+---

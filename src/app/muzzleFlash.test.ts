@@ -198,6 +198,20 @@ describe('Scenario: Firing again mid-animation restarts the flash sequence', () 
 	});
 });
 
+describe('Scenario: Reload cancels any in-flight muzzle flash animation', () => {
+	it('reset cancels pending frame timers so no flash frame appears later', () => {
+		const { scheduler, controller } = createController();
+
+		controller.trigger();
+		expect(controller.getCurrentFrame()).toBe('flash');
+		expect(scheduler.pending()).toHaveLength(2);
+
+		controller.reset();
+		expect(controller.getCurrentFrame()).toBe('idle');
+		expect(scheduler.pending()).toHaveLength(0);
+	});
+});
+
 describe('Scenario: Muzzle flash frames receive background transparency cleanup', () => {
 	it('preloads each frame image and marks the HUD image as cleaned when swapping', () => {
 		const { image, controller, createdImages } = createController();
