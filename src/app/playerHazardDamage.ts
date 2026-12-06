@@ -58,6 +58,26 @@ function resolveRadiusMeters(radiusMeters: number | undefined): number {
 	return Math.max(0, radius);
 }
 
+function countHazardsWithinRadius(params: {
+	playerPosition: HazardPosition3D;
+	hazardPositions: ReadonlyArray<HazardPosition3D>;
+	radiusMeters: number;
+}): number {
+	let count = 0;
+	for (const position of params.hazardPositions) {
+		if (
+			isWithinRadius(
+				params.playerPosition,
+				position,
+				params.radiusMeters,
+			)
+		) {
+			count += 1;
+		}
+	}
+	return count;
+}
+
 function isWithinRadius(
 	from: HazardPosition3D,
 	to: HazardPosition3D,
@@ -96,9 +116,11 @@ export function advancePlayerBurningOilDrumProximityDamage(params: {
 	}
 
 	const radiusMeters = resolveRadiusMeters(params.radiusMeters);
-	const nearbyBurningDrumCount = params.burningDrumPositions.filter((position) =>
-		isWithinRadius(params.playerPosition, position, radiusMeters),
-	).length;
+	const nearbyBurningDrumCount = countHazardsWithinRadius({
+		playerPosition: params.playerPosition,
+		hazardPositions: params.burningDrumPositions,
+		radiusMeters,
+	});
 
 	if (nearbyBurningDrumCount <= 0) {
 		return {
@@ -167,9 +189,11 @@ export function applyPlayerOilDrumExplosionDamage(params: {
 	const radiusMeters = resolveRadiusMeters(
 		params.radiusMeters ?? DEFAULT_OIL_DRUM_EXPLOSION_DAMAGE_RADIUS_METERS,
 	);
-	const nearbyExplosionCount = params.explosionPositions.filter((position) =>
-		isWithinRadius(params.playerPosition, position, radiusMeters),
-	).length;
+	const nearbyExplosionCount = countHazardsWithinRadius({
+		playerPosition: params.playerPosition,
+		hazardPositions: params.explosionPositions,
+		radiusMeters,
+	});
 
 	if (nearbyExplosionCount <= 0) {
 		return {

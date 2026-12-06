@@ -465,13 +465,15 @@ export function stepProjectiles(params: {
 	const dt = normalizeProjectileDeltaTime(params.dt);
 	const worldColliders = params.worldColliders ?? WORLD_PROJECTILE_COLLIDERS;
 	const entityColliders = params.entityColliders ?? [];
-	const colliders = [...worldColliders, ...entityColliders];
 	const activeProjectiles: Projectile[] = [];
 	const impacts: ProjectileImpact[] = [];
 
 	for (const projectile of params.projectiles) {
 		const end = getProjectileTravelEnd(projectile, dt);
-		const impact = findProjectileImpact(projectile, end, colliders);
+		let impact = findProjectileImpact(projectile, end, worldColliders);
+		if (impact === null && entityColliders.length > 0) {
+			impact = findProjectileImpact(projectile, end, entityColliders);
+		}
 
 		if (impact) {
 			impacts.push(

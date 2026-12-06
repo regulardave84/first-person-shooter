@@ -397,6 +397,7 @@ const threeState = vi.hoisted(() => ({
 	vectors: [] as Array<{ x: number; y: number; z: number }>,
 	bufferGeometries: [] as Array<{
 		setFromPoints: ReturnType<typeof vi.fn>;
+		getAttribute: ReturnType<typeof vi.fn>;
 		dispose: ReturnType<typeof vi.fn>;
 	}>,
 	meshes: [] as Array<{
@@ -679,7 +680,29 @@ vi.mock('three', () => {
 	}
 
 	class BufferGeometry {
-		setFromPoints = vi.fn(() => this);
+		private positionAttribute: BufferAttribute | undefined;
+		setFromPoints = vi.fn((points: Array<{ x: number; y: number; z: number }>) => {
+			const start = points[0] as { x: number; y: number; z: number };
+			const end = points[1] as { x: number; y: number; z: number };
+			this.positionAttribute = new BufferAttribute(
+				new Float32Array([
+					start.x,
+					start.y,
+					start.z,
+					end.x,
+					end.y,
+					end.z,
+				]),
+				3,
+			);
+			return this;
+		});
+		getAttribute = vi.fn((name: string) => {
+			if (name === 'position') {
+				return this.positionAttribute;
+			}
+			return undefined;
+		});
 		dispose = vi.fn();
 		constructor() {
 			threeState.bufferGeometries.push(this);
@@ -1824,9 +1847,11 @@ describe('bootstrap runtime wiring', () => {
 		animationFn?.();
 
 		expect(threeState.scenes[0].add).toHaveBeenCalledTimes(7);
-		expect(threeState.bufferGeometries[0].setFromPoints).toHaveBeenCalledTimes(
-			2,
-		);
+		expect(threeState.bufferGeometries[0].setFromPoints).toHaveBeenCalledTimes(1);
+		const getAttribute = threeState.bufferGeometries[0].getAttribute as unknown as (
+			name: string,
+		) => { needsUpdate?: boolean } | undefined;
+		expect(getAttribute('position')?.needsUpdate).toBe(true);
 		expect(threeState.vectors).toHaveLength(2);
 		expect(threeState.vectors[0]?.z).toBeCloseTo(0.05);
 		expect(threeState.vectors[1]?.z).toBeCloseTo(-0.3);

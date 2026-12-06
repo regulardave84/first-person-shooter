@@ -176,44 +176,46 @@ export function resolveHorizontalMovement(
 	playerRadius = PLAYER_COLLISION_RADIUS,
 	entityColliders: ReadonlyArray<EntityMovementCollider> = [],
 ): Position3D {
-	const next = { ...position, x: desired.x, y: desired.y, z: desired.z };
+	const nextX = desired.x;
+	const nextY = desired.y;
+	const nextZ = desired.z;
 	if (
 		!collidesWithBlockedGeometry(
 			position,
-			next,
+			{ x: nextX, y: nextY, z: nextZ },
 			walls,
 			entityColliders,
 			playerRadius,
 		)
 	) {
-		return next;
+		return { x: nextX, y: nextY, z: nextZ };
 	}
 
-	const xOnly = { ...position, x: desired.x, y: desired.y };
-	const zOnly = { ...position, z: desired.z, y: desired.y };
+	const positionX = position.x;
+	const positionZ = position.z;
 	const xOnlyBlocked = collidesWithBlockedGeometry(
 		position,
-		{ ...xOnly, z: position.z },
+		{ x: nextX, y: nextY, z: positionZ },
 		walls,
 		entityColliders,
 		playerRadius,
 	);
 	const zOnlyBlocked = collidesWithBlockedGeometry(
 		position,
-		{ ...zOnly, x: position.x },
+		{ x: positionX, y: nextY, z: nextZ },
 		walls,
 		entityColliders,
 		playerRadius,
 	);
 
 	if (!xOnlyBlocked) {
-		return xOnly;
+		return { x: nextX, y: nextY, z: positionZ };
 	}
 	if (!zOnlyBlocked) {
-		return zOnly;
+		return { x: positionX, y: nextY, z: nextZ };
 	}
 
-	return { ...position, y: desired.y };
+	return { x: positionX, y: nextY, z: positionZ };
 }
 
 export function applyFrameMovement(params: {
@@ -261,12 +263,14 @@ export function applyFrameMovement(params: {
 		params.entityColliders,
 	);
 
-	params.logger?.debug('frame.movementApplied', {
-		dt: safeDeltaTime,
-		nextPosition: resolvedPosition,
-		yaw: params.yaw,
-		jumpState: updatedJump.jumpState,
-	});
+	if (params.logger?.isEnabled) {
+		params.logger.debug('frame.movementApplied', {
+			dt: safeDeltaTime,
+			nextPosition: resolvedPosition,
+			yaw: params.yaw,
+			jumpState: updatedJump.jumpState,
+		});
+	}
 
 	return resolvedPosition;
 }
