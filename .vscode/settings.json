@@ -1,0 +1,33 @@
+{
+  "chat.tools.terminal.autoApprove": {
+    "mv": true,
+    "cp": true,
+    "mkdir": true,
+    "touch": true,
+    "ls": true,
+    "cat": true,
+    "head": true,
+    "tail": true,
+    "grep": true,
+    "find": true,
+    "echo": true,
+    "pwd": true,
+    "which": true,
+    "wc": true,
+    "sort": true,
+    "uniq": true,
+    "diff": true,
+    "sed": true,
+    "awk": true,
+    "node": true,
+    "npm": true,
+    "npx": true,
+    "git": true,
+    "gh": true,
+    "curl": true,
+    "sleep": true,
+    "rm": false,
+    "/^git\\s+push\\s+--force/": false,
+    "/^rm\\s+-rf?\\s/": false
+  }
+}

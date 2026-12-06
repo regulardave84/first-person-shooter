@@ -29,6 +29,7 @@ import {
 } from './oilDrumEntity';
 import { initializeHealthHud } from './healthHud';
 import { initializeWeaponHud, triggerWeaponHudRecoil } from './weaponHud';
+import { createMuzzleFlashController } from './muzzleFlash';
 import {
 	advancePlayerBurningOilDrumProximityDamage,
 	createInitialPlayerHazardTickState,
@@ -211,6 +212,12 @@ const weaponHud = initializeWeaponHud({
 		warn: (event, context) => runtimeLogger.warn(event, context),
 	},
 });
+const muzzleFlash = createMuzzleFlashController({
+	image: weaponHud?.image ?? null,
+	logger: {
+		warn: (event, context) => runtimeLogger.warn(event, context),
+	},
+});
 let playerHealth = createPlayerHealthState();
 let playerHazardTickState = createInitialPlayerHazardTickState();
 const healthHud = initializeHealthHud({
@@ -269,6 +276,7 @@ function processPrimaryFireShots(shotCount: number): void {
 	}
 
 	triggerWeaponHudRecoil(weaponHud?.root ?? null);
+	muzzleFlash.trigger();
 	playBulletFireSounds(bulletFireSound, shotCount);
 	const spawned = spawnProjectilesFromLook({
 		state: primaryFireState,

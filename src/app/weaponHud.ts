@@ -83,7 +83,7 @@ function shouldSkipWeaponHudCleanup(image: HTMLImageElement): boolean {
 	return image.getAttribute(WEAPON_HUD_BACKGROUND_CLEANED_ATTR) === 'true';
 }
 
-function applyWeaponHudTransparencyCleanup(config: {
+export function applyWeaponHudTransparencyCleanup(config: {
 	activeDocument: Document;
 	image: HTMLImageElement;
 	logger?: WeaponHudLogger;

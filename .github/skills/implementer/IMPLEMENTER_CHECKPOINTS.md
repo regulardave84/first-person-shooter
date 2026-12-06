@@ -3435,3 +3435,43 @@ Persistent execution log for the `implementer` skill.
 - Confirmed
 
 ---
+
+## Checkpoint: Pistol muzzle flash animation (feature/pistol-muzzle-flash-animation)
+
+### Completed work
+
+- Added approved acceptance criteria for a short muzzle flash animation using the pistol_fire_frames assets (idle/flash/fade).
+- Implemented createMuzzleFlashController in src/app/muzzleFlash.ts with frame preloading, transparency cleanup reuse, 60ms frame sequencing, restart-on-refire, and graceful asset-failure handling.
+- Exported applyWeaponHudTransparencyCleanup from src/app/weaponHud.ts for reuse.
+- Wired the controller into src/app/bootstrap.ts so every primary-fire shot triggers the flash alongside recoil.
+
+### Files changed so far
+
+- src/acceptance/features/pistol_muzzle_flash_animation.acceptance.feature
+- src/app/muzzleFlash.ts
+- src/app/muzzleFlash.test.ts
+- src/acceptance/tests/pistolMuzzleFlashAnimation.acceptance.test.ts
+- src/app/weaponHud.ts
+- src/app/bootstrap.ts
+
+### Scenario -> test mapping
+
+- Idle frame before firing -> src/app/muzzleFlash.test.ts + acceptance test "Weapon HUD shows the idle frame before any shot is fired"
+- Fire plays flash sequence -> "Firing a shot plays the muzzle flash frame sequence"
+- Refire restarts sequence -> "Firing again mid-animation restarts the flash sequence"
+- Alongside recoil -> acceptance test "Muzzle flash plays alongside the existing recoil effect" + bootstrap wiring test
+- Transparency cleanup -> src/app/muzzleFlash.test.ts cleanup scenarios
+- Missing assets degrade gracefully -> unit + acceptance graceful-degradation tests
+
+### Verification status
+
+- Lint: PASS (npm run lint)
+- Tests: PASS (npm run test:all, 238 tests)
+- Build: PASS (npm run build)
+- Cleaner/Hardener: pending
+
+### User review status
+
+- Pending manual QA
+
+---
