@@ -154,6 +154,31 @@ const runtimeMocks = vi.hoisted(() => ({
 		secondsUntilNextShot: 0,
 		nextProjectileId: 1,
 	})),
+	createInitialPistolMagazineState: vi.fn(() => ({
+		roundsInMagazine: 6,
+		isReloading: false,
+		reloadSecondsRemaining: 0,
+		postReloadCooldownSecondsRemaining: 0,
+	})),
+	consumePistolRounds: vi.fn(
+		(state: { roundsInMagazine: number }, requestedShots: number) => ({
+			state,
+			shotsFired: requestedShots,
+			reloadStarted: false,
+		}),
+	),
+	startPistolManualReload: vi.fn((state: unknown) => ({
+		state,
+		reloadStarted: false,
+	})),
+	advancePistolReload: vi.fn((state: unknown) => ({
+		state,
+		justCompleted: false,
+	})),
+	getPistolAmmoHudText: vi.fn(() => 'Ammo: 6/6'),
+	createPistolReloadSoundPlayer: vi.fn(() => ({
+		play: vi.fn(),
+	})),
 	createBulletFireSoundPlayer: vi.fn(() => ({
 		play: vi.fn(),
 	})),
@@ -408,6 +433,13 @@ vi.mock('./runtime/fpsRuntime', () => ({
 	isRunActive: runtimeMocks.isRunActive,
 	createInitialJumpState: runtimeMocks.createInitialJumpState,
 	createInitialPrimaryFireState: runtimeMocks.createInitialPrimaryFireState,
+	createInitialPistolMagazineState:
+		runtimeMocks.createInitialPistolMagazineState,
+	consumePistolRounds: runtimeMocks.consumePistolRounds,
+	startPistolManualReload: runtimeMocks.startPistolManualReload,
+	advancePistolReload: runtimeMocks.advancePistolReload,
+	getPistolAmmoHudText: runtimeMocks.getPistolAmmoHudText,
+	createPistolReloadSoundPlayer: runtimeMocks.createPistolReloadSoundPlayer,
 	createBulletFireSoundPlayer: runtimeMocks.createBulletFireSoundPlayer,
 	createWalkingFootstepSoundPlayer:
 		runtimeMocks.createWalkingFootstepSoundPlayer,

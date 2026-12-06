@@ -931,5 +931,6 @@ export * from './world';
 export * from './input';
 export * from './audio';
 export * from './combat';
+export * from './reload';
 export * from './movement';
 export * from './viewport';

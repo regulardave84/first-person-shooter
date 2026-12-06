@@ -43,9 +43,15 @@ export const DEFAULT_JUMP_SOUND_PATH = new URL(
 	import.meta.url,
 ).href;
 
+export const DEFAULT_PISTOL_RELOAD_SOUND_PATH = new URL(
+	'../assets/sounds/pistol_reload.wav',
+	import.meta.url,
+).href;
+
 export const DEFAULT_WALKING_FOOTSTEP_VOLUME = 0.2;
 export const DEFAULT_RUNNING_FOOTSTEP_VOLUME = 0.2;
 export const DEFAULT_BULLET_FIRE_VOLUME = 0.4;
+export const DEFAULT_PISTOL_RELOAD_VOLUME = 0.5;
 export const DEFAULT_OIL_DRUM_FIRE_SOUND_VOLUME = 0.45;
 export const DEFAULT_OIL_DRUM_EXPLOSION_SOUND_VOLUME = 0.7;
 export const DEFAULT_JUMP_SOUND_VOLUME = 1;
@@ -330,6 +336,18 @@ export function createBulletFireSoundPlayer(logger?: RuntimeLogger): {
 		sourceUrl: DEFAULT_BULLET_FIRE_SOUND_PATH,
 		volume: DEFAULT_BULLET_FIRE_VOLUME,
 		eventPrefix: 'bullet.sound',
+		logger,
+	});
+	return { play };
+}
+
+export function createPistolReloadSoundPlayer(logger?: RuntimeLogger): {
+	play: () => void;
+} {
+	const { play } = createOneShotSoundPlayer({
+		sourceUrl: DEFAULT_PISTOL_RELOAD_SOUND_PATH,
+		volume: DEFAULT_PISTOL_RELOAD_VOLUME,
+		eventPrefix: 'pistol.reload.sound',
 		logger,
 	});
 	return { play };

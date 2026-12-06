@@ -28,8 +28,13 @@ import {
 	hasReachedOilDrumExplosionSoundCue,
 } from './oilDrumEntity';
 import { initializeHealthHud } from './healthHud';
+import { initializeAmmoHud } from './ammoHud';
 import { initializeWeaponHud, triggerWeaponHudRecoil } from './weaponHud';
-import { createMuzzleFlashController } from './muzzleFlash';
+import {
+	DEFAULT_MUZZLE_FLASH_FRAME_ASSET_PATHS,
+	createMuzzleFlashController,
+} from './muzzleFlash';
+import { createPistolReloadAnimationController } from './pistolReloadAnimation';
 import {
 	advancePlayerBurningOilDrumProximityDamage,
 	createInitialPlayerHazardTickState,
@@ -49,6 +54,7 @@ import {
 	createInitialPrimaryFireState,
 	createInitialJumpState,
 	createBulletFireSoundPlayer,
+	createPistolReloadSoundPlayer,
 	createJumpSoundPlayer,
 	createWalkingFootstepSoundPlayer,
 	createRunningFootstepSoundPlayer,
@@ -68,6 +74,11 @@ import {
 	setRunKeyState,
 	setMovementKeyState,
 	playBulletFireSounds,
+	advancePistolReload,
+	consumePistolRounds,
+	createInitialPistolMagazineState,
+	getPistolAmmoHudText,
+	startPistolManualReload,
 	setPrimaryFirePressedState,
 	spawnProjectilesFromLook,
 	stepProjectiles,
@@ -142,9 +153,11 @@ const keys = createInitialMovementKeys();
 const runKeys = createInitialRunKeys();
 let jumpState = createInitialJumpState();
 let primaryFireState = createInitialPrimaryFireState();
+let pistolMagazineState = createInitialPistolMagazineState();
 let activeProjectiles: Projectile[] = [];
 const jumpSound = createJumpSoundPlayer();
 const bulletFireSound = createBulletFireSoundPlayer();
+const pistolReloadSound = createPistolReloadSoundPlayer();
 const walkingFootstepSound = createWalkingFootstepSoundPlayer();
 const runningFootstepSound = createRunningFootstepSoundPlayer();
 const oilDrumFireSound = createOilDrumFireSoundPlayer();
@@ -218,6 +231,31 @@ const muzzleFlash = createMuzzleFlashController({
 		warn: (event, context) => runtimeLogger.warn(event, context),
 	},
 });
+const pistolReloadAnimation = createPistolReloadAnimationController({
+	image: weaponHud?.image ?? null,
+	idleImageUrl: DEFAULT_MUZZLE_FLASH_FRAME_ASSET_PATHS.idle,
+	logger: {
+		warn: (event, context) => runtimeLogger.warn(event, context),
+	},
+});
+const ammoHud = initializeAmmoHud({
+	text: getPistolAmmoHudText(pistolMagazineState),
+});
+
+function syncAmmoHud(): void {
+	if (!ammoHud?.root) {
+		return;
+	}
+
+	ammoHud.root.textContent = getPistolAmmoHudText(pistolMagazineState);
+}
+
+function beginPistolReloadEffects(): void {
+	muzzleFlash.reset();
+	pistolReloadSound.play();
+	pistolReloadAnimation.start();
+	syncAmmoHud();
+}
 let playerHealth = createPlayerHealthState();
 let playerHazardTickState = createInitialPlayerHazardTickState();
 const healthHud = initializeHealthHud({
@@ -275,12 +313,18 @@ function processPrimaryFireShots(shotCount: number): void {
 		return;
 	}
 
+	const consumption = consumePistolRounds(pistolMagazineState, shotCount);
+	pistolMagazineState = consumption.state;
+	if (consumption.shotsFired <= 0) {
+		return;
+	}
+
 	triggerWeaponHudRecoil(weaponHud?.root ?? null);
 	muzzleFlash.trigger();
-	playBulletFireSounds(bulletFireSound, shotCount);
+	playBulletFireSounds(bulletFireSound, consumption.shotsFired);
 	const spawned = spawnProjectilesFromLook({
 		state: primaryFireState,
-		count: shotCount,
+		count: consumption.shotsFired,
 		origin: {
 			x: camera.position.x,
 			y: camera.position.y,
@@ -293,6 +337,12 @@ function processPrimaryFireShots(shotCount: number): void {
 	if (spawned.projectiles.length > 0) {
 		activeProjectiles.push(...spawned.projectiles);
 	}
+
+	if (consumption.reloadStarted) {
+		beginPistolReloadEffects();
+		return;
+	}
+	syncAmmoHud();
 }
 
 function isPointerLockActive(): boolean {
@@ -387,6 +437,14 @@ function handleProjectileImpacts(
 }
 
 document.addEventListener('keydown', (event) => {
+	if (event.code === 'KeyR') {
+		const manualReload = startPistolManualReload(pistolMagazineState);
+		pistolMagazineState = manualReload.state;
+		if (manualReload.reloadStarted) {
+			beginPistolReloadEffects();
+		}
+		return;
+	}
 	if (event.code === 'Space') {
 		const nextJumpState = handleJumpInput(jumpState, event.code);
 		if (nextJumpState !== jumpState) {
@@ -526,6 +584,14 @@ function resolveBurningDrumPositions(isOilDrumBurning: boolean): Position3D[] {
 	return burningDrumPositions;
 }
 
+function advancePistolReloadFrame(dt: number): void {
+	const reloadAdvance = advancePistolReload(pistolMagazineState, dt);
+	pistolMagazineState = reloadAdvance.state;
+	if (reloadAdvance.justCompleted) {
+		syncAmmoHud();
+	}
+}
+
 function animate() {
 	requestAnimationFrame(animate);
 
@@ -575,6 +641,7 @@ function animate() {
 	});
 	primaryFireState = fireAdvance.state;
 	processPrimaryFireShots(fireAdvance.shotsToSpawn);
+	advancePistolReloadFrame(dt);
 
 	const burnDamageResult = advanceOilDrumBurnDamage({
 		health: oilDrumHealth,

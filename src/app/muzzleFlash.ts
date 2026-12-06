@@ -22,6 +22,7 @@ export const DEFAULT_MUZZLE_FLASH_FRAME_ASSET_PATHS: Record<
 
 export type MuzzleFlashController = {
 	trigger: () => void;
+	reset: () => void;
 	getCurrentFrame: () => MuzzleFlashFrameName;
 };
 
@@ -161,6 +162,10 @@ export function createMuzzleFlashController(
 				scheduleTimeout(() => showFrame('fade'), frameDurationMs),
 				scheduleTimeout(() => showFrame('idle'), frameDurationMs * 2),
 			);
+		},
+		reset: () => {
+			cancelPendingTimeouts();
+			currentFrame = 'idle';
 		},
 		getCurrentFrame: () => currentFrame,
 	};
