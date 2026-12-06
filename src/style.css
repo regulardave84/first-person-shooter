@@ -66,10 +66,14 @@ canvas {
 .ammo-hud {
   position: fixed;
   right: 16px;
-  bottom: 44px;
+  bottom: 68px;
   z-index: 7;
   pointer-events: none;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 48px;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #ffffff;
@@ -82,11 +86,33 @@ canvas {
   bottom: 16px;
   z-index: 7;
   pointer-events: none;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 48px;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #ffffff;
   text-shadow: 0 0 8px rgb(2 6 23 / 80%);
+}
+
+.ammo-hud__icon,
+.health-hud__icon,
+.ammo-hud__reloading {
+  display: block;
+  height: 48px;
+  width: auto;
+  filter: drop-shadow(0 0 8px rgb(2 6 23 / 70%));
+}
+
+.ammo-hud__value,
+.health-hud__value {
+  line-height: 1;
+}
+
+.ammo-hud__hidden {
+  display: none;
 }
 
 .weapon-hud__image {

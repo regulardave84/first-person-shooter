@@ -4,6 +4,50 @@ Persistent execution log for the `implementer` skill.
 
 ---
 
+## 2026-12-06 — HUD icons for ammo, health, and reloading state
+
+- Timestamp: 2026-12-06
+- Feature file: src/acceptance/features/hud_icons_for_ammo_health_and_reload.acceptance.feature
+- Complexity: medium
+- Current phase: P4
+- Checkpoint status: `IMPLEMENTER_COMPLETE`
+
+### Completed work
+
+- Replaced text-only ammo and health HUD labels with icon + value composition.
+- Added HUD ammo icon asset wiring (`hud_ammo.png`) and health icon asset wiring (`hud_health.png`).
+- Added animated reloading indicator support using `src/assets/hud_reloading_frames` that loops while ammo HUD is in reloading state.
+- Preserved bootstrap HUD text-assignment contract while mapping ammo/health text updates to icon/value presentation.
+- Added acceptance test coverage for icon rendering and reloading animation state transitions.
+- Updated existing HUD and bootstrap tests to match icon-based rendering behavior.
+- Follow-up tweak: doubled HUD icon/value visual size and kept ammo icon visible to the left of the reloading animation while reloading.
+
+### Scenario -> test mapping
+
+- Ammo HUD label uses ammo icon -> `src/acceptance/tests/hudIconsForAmmoHealthAndReload.acceptance.test.ts` (`Scenario: Ammo HUD label uses the ammo icon`) + `src/app/ammoHud.test.ts` (`creates the ammo HUD element with icon and value presentation`)
+- Health HUD label uses health icon -> `src/acceptance/tests/hudIconsForAmmoHealthAndReload.acceptance.test.ts` (`Scenario: Health HUD label uses the health icon`) + `src/app/healthHud.test.ts` (`creates a text-only health HUD in the document body`)
+- Reloading state uses animated HUD frames -> `src/acceptance/tests/hudIconsForAmmoHealthAndReload.acceptance.test.ts` (`Scenario: Reloading state uses animated reload HUD frames`) + `src/app/ammoHud.test.ts` (`shows the reloading animation instead of static reloading text`)
+- Reloading animation removed on completion -> `src/acceptance/tests/hudIconsForAmmoHealthAndReload.acceptance.test.ts` (`Scenario: Reloading animation is removed when reload completes`) + `src/app/ammoHud.test.ts` (`returns to ammo icon and value once reloading ends`)
+
+### Verification status
+
+- Lint: PASS (`npm run lint`)
+- Tests: PASS (`npm run test:all`)
+- Build: PASS (`npm run build`)
+- Hardener: PASS (`npm run test:mutation:branch` -> mutation score `91.30%`, target `>= 80%`)
+
+### Risks / blockers
+
+- No blockers.
+
+### Next action
+
+- Proceed to manual in-game QA handoff.
+
+### User review status
+
+- Pending
+
 ## 2026-12-06 — Barrel floor alignment and single explosion playback
 
 - Timestamp: 2026-12-06

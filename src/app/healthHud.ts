@@ -1,55 +1,104 @@
+import {
+	bindHudRootTextContent,
+	ensureHudIconElement,
+	ensureHudRootElement,
+	resolveHudDocument,
+} from './hudDom';
+
 export const HEALTH_HUD_ID = 'health-hud';
 export const HEALTH_HUD_CLASS = 'health-hud';
+export const HEALTH_HUD_ICON_ID = 'health-hud-icon';
+export const HEALTH_HUD_ICON_CLASS = 'health-hud__icon';
+export const HEALTH_HUD_VALUE_ID = 'health-hud-value';
+export const HEALTH_HUD_VALUE_CLASS = 'health-hud__value';
 export const DEFAULT_HEALTH_HUD_TEXT = 'Health: 100';
+export const DEFAULT_HEALTH_HUD_ICON_ASSET_PATH = new URL(
+	'../assets/hud_health.png',
+	import.meta.url,
+).href;
 
 export type HealthHudInitializationResult = {
 	root: HTMLElement;
+	icon: HTMLImageElement;
+	value: HTMLElement;
+	setText: (text: string) => void;
 };
 
-function resolveDocument(config?: { documentLike?: Document }): Document | null {
-	if (config?.documentLike) {
-		return config.documentLike;
-	}
-
-	if (typeof document === 'undefined') {
-		return null;
-	}
-
-	return document;
+function ensureIconElement(
+	activeDocument: Document,
+	root: HTMLElement,
+	assetUrl: string,
+): HTMLImageElement {
+	return ensureHudIconElement({
+		activeDocument,
+		root,
+		iconId: HEALTH_HUD_ICON_ID,
+		iconClassName: HEALTH_HUD_ICON_CLASS,
+		assetUrl,
+	});
 }
 
-function ensureRootElement(activeDocument: Document): HTMLElement | null {
-	const existing = activeDocument.getElementById(HEALTH_HUD_ID);
+function ensureValueElement(
+	activeDocument: Document,
+	root: HTMLElement,
+): HTMLElement {
+	const existing = activeDocument.getElementById(HEALTH_HUD_VALUE_ID);
 	if (existing) {
-		existing.classList.add(HEALTH_HUD_CLASS);
+		existing.classList.add(HEALTH_HUD_VALUE_CLASS);
 		return existing;
 	}
 
-	if (!activeDocument.body) {
-		return null;
-	}
+	const value = activeDocument.createElement('span');
+	value.id = HEALTH_HUD_VALUE_ID;
+	value.classList.add(HEALTH_HUD_VALUE_CLASS);
+	root.appendChild(value);
+	return value;
+}
 
-	const root = activeDocument.createElement('div');
-	root.id = HEALTH_HUD_ID;
-	root.classList.add(HEALTH_HUD_CLASS);
-	activeDocument.body.appendChild(root);
-	return root;
+function extractHealthValueText(text: string): string {
+	const trimmed = text.trim();
+	const withoutPrefix = trimmed.replace(/^health:\s*/i, '');
+	return withoutPrefix.length > 0 ? withoutPrefix : trimmed;
 }
 
 export function initializeHealthHud(config?: {
 	documentLike?: Document;
 	text?: string;
+	iconAssetUrl?: string;
 }): HealthHudInitializationResult | null {
-	const activeDocument = resolveDocument(config);
+	const activeDocument = resolveHudDocument(config);
 	if (!activeDocument) {
 		return null;
 	}
 
-	const root = ensureRootElement(activeDocument);
+	const root = ensureHudRootElement({
+		activeDocument,
+		rootId: HEALTH_HUD_ID,
+		rootClassName: HEALTH_HUD_CLASS,
+	});
 	if (!root) {
 		return null;
 	}
 
-	root.textContent = config?.text ?? DEFAULT_HEALTH_HUD_TEXT;
-	return { root };
+	const icon = ensureIconElement(
+		activeDocument,
+		root,
+		config?.iconAssetUrl ?? DEFAULT_HEALTH_HUD_ICON_ASSET_PATH,
+	);
+	const value = ensureValueElement(activeDocument, root);
+
+	let currentHudText = config?.text ?? DEFAULT_HEALTH_HUD_TEXT;
+	const setText = (text: string): void => {
+		currentHudText = text ?? DEFAULT_HEALTH_HUD_TEXT;
+		value.textContent = extractHealthValueText(currentHudText);
+	};
+
+	bindHudRootTextContent({
+		root,
+		getText: () => currentHudText,
+		setText,
+	});
+
+	setText(currentHudText);
+	return { root, icon, value, setText };
 }
