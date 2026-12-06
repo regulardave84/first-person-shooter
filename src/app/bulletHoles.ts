@@ -6,7 +6,7 @@ export const DEFAULT_BULLET_HOLE_TEXTURE_ASSET_PATH = new URL(
 ).href;
 export const DEFAULT_BULLET_HOLE_WORLD_SIZE = 0.35;
 export const DEFAULT_BULLET_HOLE_MAX_COUNT = 100;
-const BULLET_HOLE_FLOOR_VERTICAL_OFFSET = 0.01;
+export const DEFAULT_BULLET_HOLE_SURFACE_OFFSET = 0.01;
 
 export type BulletHoleImpactKind = 'wall' | 'floor' | 'ceiling' | 'entity';
 
@@ -19,10 +19,11 @@ export type BulletHolePoint = {
 export type BulletHoleImpact = {
 	colliderKind: BulletHoleImpactKind;
 	point: BulletHolePoint;
+	normal?: BulletHolePoint;
 };
 
 export type BulletHoleManager = {
-	recordImpact: (impact: BulletHoleImpact) => THREE.Sprite | null;
+	recordImpact: (impact: BulletHoleImpact) => THREE.Mesh | null;
 	getActiveBulletHoleCount: () => number;
 };
 
@@ -40,7 +41,7 @@ type BulletHoleTextureLoaderLike = {
 };
 
 type ManagedBulletHole = {
-	sprite: THREE.Sprite;
+	mesh: THREE.Mesh;
 };
 
 function createBulletHoleTexture(
@@ -75,24 +76,49 @@ function shouldCreateBulletHole(kind: BulletHoleImpactKind): boolean {
 	return kind === 'wall' || kind === 'floor';
 }
 
+function normalizeNormal(normal: BulletHolePoint): THREE.Vector3 {
+	const candidate = new THREE.Vector3(normal.x, normal.y, normal.z);
+	if (candidate.lengthSq() === 0) {
+		return new THREE.Vector3(0, 0, 1);
+	}
+	return candidate.normalize();
+}
+
+function resolveSurfaceNormal(impact: BulletHoleImpact): THREE.Vector3 {
+	if (impact.normal) {
+		return normalizeNormal(impact.normal);
+	}
+
+	if (impact.colliderKind === 'floor') {
+		return new THREE.Vector3(0, 1, 0);
+	}
+
+	return new THREE.Vector3(0, 0, 1);
+}
+
 function resolveWorldPosition(impact: BulletHoleImpact): THREE.Vector3 {
-	const yOffset =
-		impact.colliderKind === 'floor' ? BULLET_HOLE_FLOOR_VERTICAL_OFFSET : 0;
-	return new THREE.Vector3(
-		impact.point.x,
-		impact.point.y + yOffset,
-		impact.point.z,
+	const normal = resolveSurfaceNormal(impact);
+	return new THREE.Vector3(impact.point.x, impact.point.y, impact.point.z).add(
+		normal.multiplyScalar(DEFAULT_BULLET_HOLE_SURFACE_OFFSET),
 	);
 }
 
-function placeBulletHoleSprite(params: {
-	sprite: THREE.Sprite;
+function orientBulletHoleMesh(mesh: THREE.Mesh, impact: BulletHoleImpact): void {
+	const forward = new THREE.Vector3(0, 0, 1);
+	const normal = resolveSurfaceNormal(impact);
+	mesh.quaternion.setFromUnitVectors(forward, normal);
+}
+
+function placeBulletHoleMesh(params: {
+	mesh: THREE.Mesh;
+	impact: BulletHoleImpact;
 	worldPosition: THREE.Vector3;
 	scene: THREE.Scene;
 }): void {
-	const { sprite, worldPosition, scene } = params;
-	scene.add(sprite);
-	sprite.position.copy(worldPosition);
+	const { mesh, impact, worldPosition, scene } = params;
+	orientBulletHoleMesh(mesh, impact);
+	mesh.position.copy(worldPosition);
+	scene.add(mesh);
 }
 
 export function createBulletHoleManager(params: {
@@ -112,14 +138,20 @@ export function createBulletHoleManager(params: {
 	const size = params.size ?? DEFAULT_BULLET_HOLE_WORLD_SIZE;
 	const maxBulletHoles = params.maxBulletHoles ?? DEFAULT_BULLET_HOLE_MAX_COUNT;
 	const activeBulletHoles: ManagedBulletHole[] = [];
+	const bulletHoleMaterial = new THREE.MeshBasicMaterial({
+		map: bulletHoleTexture,
+		transparent: true,
+		depthWrite: false,
+	});
+	const bulletHoleGeometry = new THREE.PlaneGeometry(size, size);
 
 	function removeOldestIfNeeded(): void {
 		while (activeBulletHoles.length > maxBulletHoles) {
 			const oldest = activeBulletHoles.shift();
-			if (!oldest?.sprite.parent) {
+			if (!oldest?.mesh.parent) {
 				continue;
 			}
-			oldest.sprite.parent.remove(oldest.sprite);
+			oldest.mesh.parent.remove(oldest.mesh);
 		}
 	}
 
@@ -129,24 +161,18 @@ export function createBulletHoleManager(params: {
 				return null;
 			}
 
-			const sprite = new THREE.Sprite(
-				new THREE.SpriteMaterial({
-					map: bulletHoleTexture,
-					transparent: true,
-					depthWrite: false,
-				}),
-			);
-			sprite.scale.set(size, size, size);
-			placeBulletHoleSprite({
-				sprite,
+			const mesh = new THREE.Mesh(bulletHoleGeometry, bulletHoleMaterial);
+			placeBulletHoleMesh({
+				mesh,
+				impact,
 				worldPosition: resolveWorldPosition(impact),
 				scene: params.scene,
 			});
 
-			activeBulletHoles.push({ sprite });
+			activeBulletHoles.push({ mesh });
 			removeOldestIfNeeded();
 
-			return sprite;
+			return mesh;
 		},
 		getActiveBulletHoleCount: () => activeBulletHoles.length,
 	};

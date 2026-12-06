@@ -341,14 +341,17 @@ function handleProjectileImpacts(
 		projectileId: number;
 		point: Position3D;
 		colliderKind: 'wall' | 'floor' | 'ceiling' | 'entity';
+		normal?: Position3D;
 	}>,
 ): void {
 	for (const impact of impacts) {
 		removeProjectileVisual(impact.projectileId);
-		bulletHoleManager.recordImpact({
+		const bulletHoleImpact = {
 			colliderKind: impact.colliderKind,
 			point: impact.point,
-		});
+			...(impact.normal ? { normal: impact.normal } : {}),
+		};
+		bulletHoleManager.recordImpact(bulletHoleImpact);
 
 		if (!isOilDrumActive || impact.colliderKind !== 'entity') {
 			continue;

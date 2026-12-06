@@ -28,6 +28,7 @@ export type ProjectileImpact = {
 	projectileId: number;
 	point: Position3D;
 	colliderKind: ProjectileColliderKind;
+	normal?: Position3D;
 };
 
 export type PrimaryFireState = {
@@ -250,11 +251,53 @@ export function spawnProjectilesFromLook(params: {
 	};
 }
 
+function getAxisEntryNormal(
+	axis: keyof Position3D,
+	direction: number,
+): Position3D {
+	const sign = direction > 0 ? -1 : 1;
+	if (axis === 'x') {
+		return { x: sign, y: 0, z: 0 };
+	}
+	if (axis === 'y') {
+		return { x: 0, y: sign, z: 0 };
+	}
+	return { x: 0, y: 0, z: sign };
+}
+
+function normalizeDirection(direction: Position3D): Position3D {
+	const magnitude = Math.hypot(direction.x, direction.y, direction.z);
+	if (magnitude === 0) {
+		return { x: 0, y: 0, z: -1 };
+	}
+	return {
+		x: direction.x / magnitude,
+		y: direction.y / magnitude,
+		z: direction.z / magnitude,
+	};
+}
+
+function resolveImpactNormal(params: {
+	projectileDirection: Position3D;
+	entryNormal?: Position3D;
+}): Position3D {
+	if (params.entryNormal) {
+		return params.entryNormal;
+	}
+
+	const normalizedDirection = normalizeDirection(params.projectileDirection);
+	return {
+		x: -normalizedDirection.x,
+		y: -normalizedDirection.y,
+		z: -normalizedDirection.z,
+	};
+}
+
 function intersectSegmentWithCollider(
 	start: Position3D,
 	end: Position3D,
 	collider: ProjectileCollider,
-): number | null {
+): { impactT: number; entryNormal: Position3D } | null {
 	const direction = {
 		x: end.x - start.x,
 		y: end.y - start.y,
@@ -263,6 +306,7 @@ function intersectSegmentWithCollider(
 
 	let entry = 0;
 	let exit = 1;
+	let entryNormal: Position3D | undefined;
 
 	const axes: Array<keyof Position3D> = ['x', 'y', 'z'];
 	for (const axis of axes) {
@@ -277,6 +321,9 @@ function intersectSegmentWithCollider(
 			return null;
 		}
 
+		if (axisRange.entry > entry) {
+			entryNormal = getAxisEntryNormal(axis, direction[axis]);
+		}
 		entry = Math.max(entry, axisRange.entry);
 		exit = Math.min(exit, axisRange.exit);
 
@@ -289,7 +336,13 @@ function intersectSegmentWithCollider(
 		return null;
 	}
 
-	return entry;
+	return {
+		impactT: entry,
+		entryNormal: resolveImpactNormal({
+			projectileDirection: direction,
+			entryNormal,
+		}),
+	};
 }
 
 function getAxisIntersectionRange(
@@ -346,27 +399,29 @@ function findProjectileImpact(
 	projectile: Projectile,
 	end: Position3D,
 	colliders: ReadonlyArray<ProjectileCollider>,
-): { impactT: number; collider: ProjectileCollider } | null {
+): { impactT: number; collider: ProjectileCollider; normal: Position3D } | null {
 	let earliestImpactT: number | null = null;
 	let hitCollider: ProjectileCollider | undefined;
+	let hitNormal: Position3D | undefined;
 
 	for (const collider of colliders) {
-		const t = intersectSegmentWithCollider(projectile.head, end, collider);
-		if (t === null) {
+		const hit = intersectSegmentWithCollider(projectile.head, end, collider);
+		if (hit === null) {
 			continue;
 		}
 
-		if (earliestImpactT === null || t < earliestImpactT) {
-			earliestImpactT = t;
+		if (earliestImpactT === null || hit.impactT < earliestImpactT) {
+			earliestImpactT = hit.impactT;
 			hitCollider = collider;
+			hitNormal = hit.entryNormal;
 		}
 	}
 
-	if (earliestImpactT === null || !hitCollider) {
+	if (earliestImpactT === null || !hitCollider || !hitNormal) {
 		return null;
 	}
 
-	return { impactT: earliestImpactT, collider: hitCollider };
+	return { impactT: earliestImpactT, collider: hitCollider, normal: hitNormal };
 }
 
 function createProjectileImpact(params: {
@@ -374,6 +429,7 @@ function createProjectileImpact(params: {
 	end: Position3D;
 	impactT: number;
 	collider: ProjectileCollider;
+	normal: Position3D;
 }): ProjectileImpact {
 	return {
 		projectileId: params.projectile.id,
@@ -392,6 +448,7 @@ function createProjectileImpact(params: {
 					params.impactT,
 		},
 		colliderKind: params.collider.kind,
+		normal: params.normal,
 	};
 }
 
@@ -423,6 +480,7 @@ export function stepProjectiles(params: {
 					end,
 					impactT: impact.impactT,
 					collider: impact.collider,
+					normal: impact.normal,
 				}),
 			);
 			continue;

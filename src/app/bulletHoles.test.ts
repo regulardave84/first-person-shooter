@@ -28,7 +28,7 @@ function createTextureLoaderMock() {
 }
 
 describe('bulletHoles', () => {
-	it('creates wall and floor bullet hole sprites with the bullet_hole asset', () => {
+	it('creates wall and floor bullet hole meshes with the bullet_hole asset', () => {
 		const scene = new THREE.Scene();
 		const textureLoader = createTextureLoaderMock();
 		const manager = createBulletHoleManager({
@@ -51,20 +51,56 @@ describe('bulletHoles', () => {
 			undefined,
 			expect.any(Function),
 		);
-		expect(wallHole).toBeInstanceOf(THREE.Sprite);
-		expect(floorHole).toBeInstanceOf(THREE.Sprite);
-		expect(wallHole?.material).toBeInstanceOf(THREE.SpriteMaterial);
-		const wallMaterial = wallHole?.material as THREE.SpriteMaterial;
+		expect(wallHole).toBeInstanceOf(THREE.Mesh);
+		expect(floorHole).toBeInstanceOf(THREE.Mesh);
+		expect(wallHole?.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+		const wallMaterial = wallHole?.material as THREE.MeshBasicMaterial;
 		expect(wallMaterial.map).toBe(textureLoader.texture);
 		expect(wallMaterial.transparent).toBe(true);
 		expect(wallMaterial.depthWrite).toBe(false);
 		expect(scene.children).toContain(wallHole as THREE.Object3D);
 		expect(scene.children).toContain(floorHole as THREE.Object3D);
 		expect(floorHole?.position.y).toBeGreaterThan(0);
+		expect((wallHole?.geometry as THREE.PlaneGeometry).type).toBe('PlaneGeometry');
+		expect((floorHole?.geometry as THREE.PlaneGeometry).type).toBe('PlaneGeometry');
 		expect(textureLoader.texture.colorSpace).toBe(THREE.SRGBColorSpace);
 		expect(textureLoader.texture.wrapS).toBe(THREE.ClampToEdgeWrapping);
 		expect(textureLoader.texture.wrapT).toBe(THREE.ClampToEdgeWrapping);
 		expect(textureLoader.texture.version).toBeGreaterThan(0);
+	});
+
+	it('aligns wall and floor bullet holes to impact normals with a slight offset', () => {
+		const scene = new THREE.Scene();
+		const manager = createBulletHoleManager({
+			scene,
+			textureLoader: { load: vi.fn(() => new THREE.Texture()) },
+		});
+
+		const wallHole = manager.recordImpact({
+			colliderKind: 'wall',
+			point: { x: 1, y: 1, z: 1 },
+			normal: { x: -1, y: 0, z: 0 },
+		});
+		const floorHole = manager.recordImpact({
+			colliderKind: 'floor',
+			point: { x: 2, y: 0, z: 2 },
+			normal: { x: 0, y: 1, z: 0 },
+		});
+
+		expect(wallHole?.position.x).toBeLessThan(1);
+		expect(floorHole?.position.y).toBeGreaterThan(0);
+		const wallForward = new THREE.Vector3(0, 0, 1)
+			.applyQuaternion((wallHole as THREE.Mesh).quaternion)
+			.normalize();
+		const floorForward = new THREE.Vector3(0, 0, 1)
+			.applyQuaternion((floorHole as THREE.Mesh).quaternion)
+			.normalize();
+		expect(wallForward.x).toBeCloseTo(-1);
+		expect(wallForward.y).toBeCloseTo(0);
+		expect(wallForward.z).toBeCloseTo(0);
+		expect(floorForward.x).toBeCloseTo(0);
+		expect(floorForward.y).toBeCloseTo(1);
+		expect(floorForward.z).toBeCloseTo(0);
 	});
 
 	it('logs bullet hole asset load failures with safe error normalization', () => {
@@ -172,12 +208,18 @@ describe('bulletHoles', () => {
 			point: { x: 1, y: 1, z: 0 },
 		});
 
-		expect(second?.scale.x).toBeCloseTo(0.5);
-		expect(second?.scale.y).toBeCloseTo(0.5);
+		expect(
+			((second?.geometry as THREE.PlaneGeometry).parameters as { width: number })
+				.width,
+		).toBeCloseTo(0.5);
+		expect(
+			((second?.geometry as THREE.PlaneGeometry).parameters as { height: number })
+				.height,
+		).toBeCloseTo(0.5);
 		expect(manager.getActiveBulletHoleCount()).toBe(1);
 	});
 
-	it('does not create bullet holes for misses or unsupported collisions', () => {
+	it('does not create bullet holes for unsupported collisions', () => {
 		const scene = new THREE.Scene();
 		const textureLoader = createTextureLoaderMock();
 		const manager = createBulletHoleManager({ scene, textureLoader });

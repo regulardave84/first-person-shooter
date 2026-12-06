@@ -37,21 +37,67 @@ jobs:
     name: Branch mutation gate
     runs-on: ubuntu-latest
     needs: core-quality
+    permissions:
+      contents: read
+      checks: read
 
     steps:
+      - name: Detect prior mutation pass for this SHA
+        id: mutation-precheck
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const ref = context.payload.pull_request?.head?.sha ?? context.sha;
+
+            const response = await github.rest.checks.listForRef({
+              owner,
+              repo,
+              ref,
+              per_page: 100,
+            });
+
+            const hasPriorSuccessfulMutationGate = response.data.check_runs.some(
+              (run) =>
+                run.name === 'Branch mutation gate' &&
+                run.status === 'completed' &&
+                run.conclusion === 'success',
+            );
+
+            core.setOutput(
+              'already_passed',
+              hasPriorSuccessfulMutationGate ? 'true' : 'false',
+            );
+
+            if (hasPriorSuccessfulMutationGate) {
+              core.notice(
+                'Skipping mutation execution because this PR head SHA already has a successful Branch mutation gate check run.',
+              );
+            }
+
       - name: Checkout
+        if: steps.mutation-precheck.outputs.already_passed != 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Setup Node
+        if: steps.mutation-precheck.outputs.already_passed != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
+        if: steps.mutation-precheck.outputs.already_passed != 'true'
         run: npm ci
 
       - name: Run branch mutation gate
+        if: steps.mutation-precheck.outputs.already_passed != 'true'
         run: npm run test:mutation:branch
+
+      - name: Mutation gate already satisfied
+        if: steps.mutation-precheck.outputs.already_passed == 'true'
+        run: |
+          echo "Branch mutation gate already passed for this exact PR head SHA."
