@@ -3,6 +3,8 @@ import {
 	DEFAULT_HEALTH_HUD_TEXT,
 	HEALTH_HUD_CLASS,
 	HEALTH_HUD_ID,
+	HEALTH_HUD_ICON_ID,
+	HEALTH_HUD_VALUE_ID,
 	initializeHealthHud,
 } from './healthHud';
 
@@ -97,7 +99,7 @@ function createFakeDocument(config?: { withBody?: boolean }): FakeDocument {
 }
 
 describe('healthHud', () => {
-	it('creates a text-only health HUD in the document body', () => {
+	it('creates an icon-and-value health HUD in the document body', () => {
 		const fakeDocument = createFakeDocument();
 
 		const initialized = initializeHealthHud({
@@ -107,7 +109,10 @@ describe('healthHud', () => {
 		expect(initialized).not.toBeNull();
 		expect(initialized?.root.id).toBe(HEALTH_HUD_ID);
 		expect(initialized?.root.classList.contains(HEALTH_HUD_CLASS)).toBe(true);
-		expect(initialized?.root.textContent).toBe(DEFAULT_HEALTH_HUD_TEXT);
+		expect(initialized?.icon.id).toBe(HEALTH_HUD_ICON_ID);
+		expect(initialized?.value.id).toBe(HEALTH_HUD_VALUE_ID);
+		expect(initialized?.value.textContent).toBe('100');
+		expect(DEFAULT_HEALTH_HUD_TEXT).toBe('Health: 100');
 	});
 
 	it('reuses existing HUD node and keeps exact text contract', () => {
@@ -118,11 +123,11 @@ describe('healthHud', () => {
 		});
 		const second = initializeHealthHud({
 			documentLike: fakeDocument as unknown as Document,
-			text: 'Health: 100',
+			text: 'Health: 85',
 		});
 
 		expect(second?.root).toBe(first?.root);
-		expect(second?.root.textContent).toBe('Health: 100');
+		expect(second?.value.textContent).toBe('85');
 	});
 
 	it('returns null when document body is unavailable', () => {
@@ -133,5 +138,31 @@ describe('healthHud', () => {
 		});
 
 		expect(initialized).toBeNull();
+	});
+
+	it('parses trimmed health labels and preserves non-prefixed text', () => {
+		const fakeDocument = createFakeDocument();
+		const initialized = initializeHealthHud({
+			documentLike: fakeDocument as unknown as Document,
+		});
+
+		initialized?.setText('  Health:   42  ');
+		expect(initialized?.value.textContent).toBe('42');
+
+		initialized?.setText('xHealth: 42');
+		expect(initialized?.value.textContent).toBe('xHealth: 42');
+
+		initialized?.setText('Health:');
+		expect(initialized?.value.textContent).toBe('Health:');
+	});
+
+	it('uses a custom health icon asset URL when provided', () => {
+		const fakeDocument = createFakeDocument();
+		const initialized = initializeHealthHud({
+			documentLike: fakeDocument as unknown as Document,
+			iconAssetUrl: '/custom-health.png',
+		});
+
+		expect(initialized?.icon.src).toBe('/custom-health.png');
 	});
 });

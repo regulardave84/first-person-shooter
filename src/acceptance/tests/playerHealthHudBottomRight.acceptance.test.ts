@@ -107,7 +107,7 @@ describe('Acceptance: Player health HUD in bottom-right corner', () => {
 
 		expect(initialized).not.toBeNull();
 		expect(initialized?.root.classList.contains(HEALTH_HUD_CLASS)).toBe(true);
-		expect(initialized?.root.textContent).toBe('Health: 100');
+		expect(initialized?.value.textContent).toBe('100');
 	});
 
 	it('Health HUD is anchored to the bottom-right corner', () => {
@@ -128,7 +128,7 @@ describe('Acceptance: Player health HUD in bottom-right corner', () => {
 		});
 
 		expect(initialized).not.toBeNull();
-		expect(initialized?.root.textContent).toBe('Health: 100');
+		expect(initialized?.value.textContent).toBe('100');
 		expect(fakeDocument.getElementById('weapon-hud')).toBeNull();
 	});
 });

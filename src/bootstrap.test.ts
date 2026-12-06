@@ -1033,6 +1033,10 @@ describe('bootstrap runtime wiring', () => {
 		const healthHudRoot = documentStub.elementsById.get('health-hud');
 		expect(healthHudRoot).toBeDefined();
 		expect(healthHudRoot?.classList.contains('health-hud')).toBe(true);
+		expect(documentStub.elementsById.get('health-hud-icon')).toBeDefined();
+		expect(documentStub.elementsById.get('health-hud-value')).toBeDefined();
+		expect(documentStub.elementsById.get('ammo-hud-icon')).toBeDefined();
+		expect(documentStub.elementsById.get('ammo-hud-value')).toBeDefined();
 	});
 
 	it('initializes health HUD text from player health state', async () => {
@@ -1043,8 +1047,8 @@ describe('bootstrap runtime wiring', () => {
 
 		await import('./app/bootstrap');
 
-		const healthHudRoot = documentStub.elementsById.get('health-hud');
-		expect(healthHudRoot?.textContent).toBe('Health: 73');
+		const healthHudValue = documentStub.elementsById.get('health-hud-value');
+		expect(healthHudValue?.textContent).toBe('73');
 	});
 
 	it('applies burning oil drum proximity damage and updates health HUD text', async () => {
@@ -1092,8 +1096,8 @@ describe('bootstrap runtime wiring', () => {
 			}),
 		);
 
-		const healthHudRoot = documentStub.elementsById.get('health-hud');
-		expect(healthHudRoot?.textContent).toBe('Health: 85');
+		const healthHudValue = documentStub.elementsById.get('health-hud-value');
+		expect(healthHudValue?.textContent).toBe('85');
 	});
 
 	it('does not treat non-burning drum as proximity hazard and does not update HUD when no damage is applied', async () => {
@@ -1117,8 +1121,8 @@ describe('bootstrap runtime wiring', () => {
 			}),
 		);
 
-		const healthHudRoot = documentStub.elementsById.get('health-hud');
-		expect(healthHudRoot?.textContent).toBe('Health: 100');
+		const healthHudValue = documentStub.elementsById.get('health-hud-value');
+		expect(healthHudValue?.textContent).toBe('100');
 	});
 
 	it('reuses projectile entity-collider containers across frames while drum is active', async () => {
