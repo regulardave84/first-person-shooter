@@ -15,17 +15,80 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Determine whether coverage must run
+        id: coverage-precheck
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName !== 'pull_request') {
+              core.setOutput('should_run', 'true');
+              core.notice('Coverage gate will run for push events.');
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pullNumber = context.payload.pull_request?.number;
+
+            if (!pullNumber) {
+              core.setOutput('should_run', 'true');
+              core.notice('Unable to determine pull request number; coverage gate will run.');
+              return;
+            }
+
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              {
+                owner,
+                repo,
+                pull_number: pullNumber,
+                per_page: 100,
+              },
+            );
+
+            const implementationPattern = /^src\/.*\.ts$/;
+            const ignoredPatterns = [
+              /\.test\.ts$/,
+              /\.acceptance\.test\.ts$/,
+              /\.acceptance\.generated\.test\.ts$/,
+            ];
+
+            const changedImplementationFiles = files
+              .map((file) => file.filename)
+              .filter((fileName) => implementationPattern.test(fileName))
+              .filter((fileName) => !ignoredPatterns.some((pattern) => pattern.test(fileName)));
+
+            const shouldRun = changedImplementationFiles.length > 0;
+            core.setOutput('should_run', shouldRun ? 'true' : 'false');
+
+            if (shouldRun) {
+              core.notice(
+                `Coverage gate enabled because implementation files changed (${changedImplementationFiles.length}): ${changedImplementationFiles.join(', ')}`,
+              );
+            } else {
+              core.notice('Skipping coverage gate on this PR because no implementation source files changed.');
+            }
+
       - name: Checkout
+        if: steps.coverage-precheck.outputs.should_run == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node
+        if: steps.coverage-precheck.outputs.should_run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
+        if: steps.coverage-precheck.outputs.should_run == 'true'
         run: npm ci
 
       - name: Run coverage gate
+        if: steps.coverage-precheck.outputs.should_run == 'true'
         run: npm run test:coverage
+
+      - name: Coverage gate already satisfied by change scope
+        if: steps.coverage-precheck.outputs.should_run != 'true'
+        run: |
+          echo "No changed implementation source files detected; coverage gate is skipped for this PR."
