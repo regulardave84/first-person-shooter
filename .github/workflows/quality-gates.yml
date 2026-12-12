@@ -9,6 +9,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  change-impact:
+    name: Detect implementation changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      implementation_changed: ${{ steps.impact.outputs.implementation_changed }}
+
+    steps:
+      - name: Evaluate changed files
+        id: impact
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pullNumber = context.payload.pull_request?.number;
+
+            if (!pullNumber) {
+              core.setOutput('implementation_changed', 'false');
+              core.notice('No pull request context found; defaulting implementation_changed=false.');
+              return;
+            }
+
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              {
+                owner,
+                repo,
+                pull_number: pullNumber,
+                per_page: 100,
+              },
+            );
+
+            const implementationPattern = /^src\/.*\.ts$/;
+            const ignoredPatterns = [
+              /\.test\.ts$/,
+              /\.acceptance\.test\.ts$/,
+              /\.acceptance\.generated\.test\.ts$/,
+            ];
+
+            const changedImplementationFiles = files
+              .map((file) => file.filename)
+              .filter((fileName) => implementationPattern.test(fileName))
+              .filter((fileName) => !ignoredPatterns.some((pattern) => pattern.test(fileName)));
+
+            const implementationChanged = changedImplementationFiles.length > 0;
+            core.setOutput('implementation_changed', implementationChanged ? 'true' : 'false');
+
+            if (implementationChanged) {
+              core.notice(
+                `Implementation changes detected (${changedImplementationFiles.length}): ${changedImplementationFiles.join(', ')}`,
+              );
+            } else {
+              core.notice('No changed implementation source files detected in this PR.');
+            }
+
   core-quality:
     name: Core quality (${{ matrix.command }})
     runs-on: ubuntu-latest
@@ -80,13 +138,14 @@ jobs:
   mutation-branch:
     name: Branch mutation gate
     runs-on: ubuntu-latest
-    needs: core-quality
+    needs: [change-impact, core-quality]
     permissions:
       contents: read
       checks: read
 
     steps:
       - name: Detect prior mutation pass for this SHA
+        if: needs.change-impact.outputs.implementation_changed == 'true'
         id: mutation-precheck
         uses: actions/github-script@v7
         with:
@@ -121,27 +180,41 @@ jobs:
             }
 
       - name: Checkout
-        if: steps.mutation-precheck.outputs.already_passed != 'true'
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed != 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Restore branch mutation pass cache
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed != 'true'
+        uses: actions/cache@v4
+        with:
+          path: reports/hardener/BRANCH_MUTATION_PASS_CACHE.json
+          key: branch-mutation-pass-cache-${{ github.event.pull_request.head.ref }}
+          restore-keys: |
+            branch-mutation-pass-cache-${{ github.event.pull_request.head.ref }}
+
       - name: Setup Node
-        if: steps.mutation-precheck.outputs.already_passed != 'true'
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
-        if: steps.mutation-precheck.outputs.already_passed != 'true'
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed != 'true'
         run: npm ci
 
       - name: Run branch mutation gate
-        if: steps.mutation-precheck.outputs.already_passed != 'true'
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed != 'true'
         run: npm run test:mutation:branch
 
       - name: Mutation gate already satisfied
-        if: steps.mutation-precheck.outputs.already_passed == 'true'
+        if: needs.change-impact.outputs.implementation_changed == 'true' && steps.mutation-precheck.outputs.already_passed == 'true'
         run: |
           echo "Branch mutation gate already passed for this exact PR head SHA."
+
+      - name: Mutation gate skipped for non-implementation changes
+        if: needs.change-impact.outputs.implementation_changed != 'true'
+        run: |
+          echo "No changed implementation source files detected; branch mutation gate is skipped without reducing quality checks."

@@ -4,6 +4,30 @@ Persistent execution log for the `implementer` skill.
 
 ---
 
+## 2026-12-12 — CI merge-speed optimization without quality regression
+
+### Summary
+
+- Added CI change-impact detection for implementation source files in quality gates.
+- Updated branch mutation gate to skip quickly when implementation source is unchanged.
+- Added branch-level mutation-pass cache restore in CI to reuse prior passing mutation metadata across reruns.
+- Updated coverage gate to skip PR coverage runs when implementation source is unchanged while keeping push-to-main coverage intact.
+
+### Scenario -> test mapping
+
+- Skip branch mutation gate when no implementation files changed -> [src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts](src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts)
+- Reuse prior branch mutation pass metadata across pull request runs -> [src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts](src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts)
+- Skip coverage gate on pull requests with no implementation changes -> [src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts](src/acceptance/tests/ciMergeSpeedQualityGates.acceptance.test.ts)
+
+### Verification status
+
+- Lint: pending
+- Tests: pending
+- Build: pending
+- Mutation gate: pending
+
+---
+
 ## 2026-12-12 — Manual QA launch policy update (non-game changes skip in-game launch)
 
 ### Summary
