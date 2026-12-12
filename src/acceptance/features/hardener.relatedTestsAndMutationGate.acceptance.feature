@@ -28,3 +28,15 @@ Feature: Hardener gates mutation runs by full test suite
     Given the entire project test suite passes
     When hardener creates scoped mutation configuration
     Then the mutation test command runs with branch-scoped mutate targets
+
+  Scenario: Reuse previous mutation pass when threshold was met and implementation files are unchanged
+    Given the current branch has a recorded passing mutation run that met the minimum mutation target
+    And no implementation source files changed since that passing run
+    When hardener evaluates whether mutation testing should run again
+    Then hardener reuses the recorded mutation pass instead of rerunning mutation tests
+
+  Scenario: Rerun mutation when implementation files changed after the last passing mutation run
+    Given the current branch has a recorded passing mutation run that met the minimum mutation target
+    And implementation source files changed since that passing run
+    When hardener evaluates whether mutation testing should run again
+    Then hardener requires a new mutation run before merge readiness

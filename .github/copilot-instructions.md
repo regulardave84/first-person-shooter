@@ -35,7 +35,8 @@ When a user asks to add, change, or extend a feature, follow this workflow in or
    - Improve tests for survivors until mutation score is at least 80% (or report blocked with evidence).
 
 7. **Run manual QA handoff in-game**
-   - When implementation is considered complete, automatically run the game and open it in a new browser tab/window for manual QA.
+   - When implementation is considered complete, run manual QA handoff in-game only if the change set includes game/runtime behavior changes.
+   - If the change set is non-game only (for example workflow, policy, documentation, or CI script changes), skip opening the game and explicitly report the skip reason.
    - Preferred command: `npm run qa:handoff`.
    - If quality gates were already completed for the current change, use `npm run dev:open` to avoid redundant gate execution.
    - During iterative hot-fix work, ensure the game is open before QA:

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -8,8 +8,11 @@ const STRYKER_CONFIG_PATH = path.join(ROOT, 'stryker.conf.json');
 const SCOPED_CONFIG_PATH = path.join(ROOT, '.stryker-branch.conf.json');
 const REPORT_DIR = path.join(ROOT, 'reports', 'hardener');
 const REPORT_PATH = path.join(REPORT_DIR, 'MUTATION_SCOPE_REPORT.md');
+const CACHE_PATH = path.join(REPORT_DIR, 'BRANCH_MUTATION_PASS_CACHE.json');
+const CACHE_SCHEMA_VERSION = 1;
 const FULL_TEST_SUITE_COMMAND = ['run', 'test:all'];
 const VITEST_CONFIG_PATH = 'vitest.config.ts';
+const HARDENER_MUTATION_MINIMUM_SCORE = 80;
 
 const IMPLEMENTATION_SOURCE_PATTERN = /^src\/.*\.ts$/;
 const IGNORED_SOURCE_PATTERNS = [
@@ -20,6 +23,14 @@ const IGNORED_SOURCE_PATTERNS = [
 
 function runGit(args) {
 	return execFileSync('git', args, { encoding: 'utf8' }).trim();
+}
+
+function getCurrentBranch() {
+	return runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
+}
+
+function getHeadSha() {
+	return runGit(['rev-parse', 'HEAD']);
 }
 
 function normalizePath(filePath) {
@@ -106,6 +117,38 @@ function getChangedFiles(baseBranch) {
 	);
 }
 
+function getChangedFilesBetween(fromRef, toRef) {
+	const output = runGit([
+		'diff',
+		'--name-only',
+		'--diff-filter=ACMRTUXB',
+		`${fromRef}..${toRef}`,
+	]);
+
+	if (!output) {
+		return [];
+	}
+
+	return uniqueSorted(
+		output
+			.split('\n')
+			.map((line) => line.trim())
+			.filter(Boolean)
+			.map(normalizePath),
+	);
+}
+
+function isAncestorCommit(ancestorRef, descendantRef) {
+	try {
+		execFileSync('git', ['merge-base', '--is-ancestor', ancestorRef, descendantRef], {
+			stdio: 'ignore',
+		});
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 function buildScope(baseBranch, changedFiles) {
 	const changedFilesConsidered = uniqueSorted(changedFiles);
 	const mutateTargets = changedFilesConsidered.filter(
@@ -149,6 +192,8 @@ function writeScopeReportWithGate(
 		testSuiteStatus,
 		testSuiteCommand,
 		testSuiteFailureReason,
+		mutationExecutionStatus,
+		mutationExecutionReason,
 		blockReason,
 	} = {},
 ) {
@@ -167,6 +212,10 @@ function writeScopeReportWithGate(
 		`- Status: ${(testSuiteStatus ?? 'not-run').toUpperCase()}`,
 		...(testSuiteFailureReason
 			? [`- Failure reason: ${testSuiteFailureReason}`]
+			: []),
+		`- Mutation execution: ${(mutationExecutionStatus ?? 'not-run').toUpperCase()}`,
+		...(mutationExecutionReason
+			? [`- Mutation execution reason: ${mutationExecutionReason}`]
 			: []),
 		'',
 		'## Changed files considered',
@@ -194,6 +243,110 @@ function writeScopeReportWithGate(
 	);
 }
 
+function readMutationPassCache() {
+	if (!existsSync(CACHE_PATH)) {
+		return undefined;
+	}
+
+	try {
+		const parsed = JSON.parse(readFileSync(CACHE_PATH, 'utf8'));
+		if (parsed && typeof parsed === 'object') {
+			return parsed;
+		}
+	} catch {
+		return undefined;
+	}
+
+	return undefined;
+}
+
+function writeMutationPassCache(cacheRecord) {
+	mkdirSync(REPORT_DIR, { recursive: true });
+	writeFileSync(CACHE_PATH, `${JSON.stringify(cacheRecord, null, 2)}\n`, 'utf8');
+	console.log(`Mutation pass cache written: ${path.relative(ROOT, CACHE_PATH)}`);
+}
+
+function evaluateMutationPassReuse({
+	currentBranch,
+	baseBranch,
+	currentHeadSha,
+}) {
+	const cached = readMutationPassCache();
+	if (!cached) {
+		return {
+			canReuse: false,
+			reason:
+				'No previous passing branch mutation metadata was found. Mutation run is required.',
+		};
+	}
+
+	if (cached.schemaVersion !== CACHE_SCHEMA_VERSION) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous mutation metadata schema is outdated. Mutation run is required.',
+		};
+	}
+
+	if (cached.branch !== currentBranch) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous passing mutation metadata belongs to a different branch. Mutation run is required.',
+		};
+	}
+
+	if (cached.baseBranch !== baseBranch) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous passing mutation metadata targets a different base branch. Mutation run is required.',
+		};
+	}
+
+	if (!cached.metTarget) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous mutation metadata does not confirm the mutation target was met. Mutation run is required.',
+		};
+	}
+
+	if ((cached.requiredScore ?? 0) < HARDENER_MUTATION_MINIMUM_SCORE) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous mutation metadata was recorded with a weaker threshold than policy requires. Mutation run is required.',
+		};
+	}
+
+	if (!cached.headSha || !isAncestorCommit(cached.headSha, currentHeadSha)) {
+		return {
+			canReuse: false,
+			reason:
+				'Previous passing mutation commit is not an ancestor of the current commit. Mutation run is required.',
+		};
+	}
+
+	const changedSincePass = getChangedFilesBetween(cached.headSha, currentHeadSha);
+	const implementationChangesSincePass = changedSincePass.filter(
+		isImplementationSourceFile,
+	);
+
+	if (implementationChangesSincePass.length > 0) {
+		return {
+			canReuse: false,
+			reason: `Implementation files changed since the last passing mutation run: ${implementationChangesSincePass.join(', ')}. Mutation run is required.`,
+		};
+	}
+
+	return {
+		canReuse: true,
+		reason:
+			'Previous branch mutation run met the target and no implementation files changed since then. Reusing the prior pass.',
+	};
+}
+
 function runFullTestSuite() {
 	const commandText = `npm ${FULL_TEST_SUITE_COMMAND.join(' ')}`;
 	console.log(`Running full test suite gate: ${commandText}`);
@@ -218,6 +371,8 @@ function runFullTestSuite() {
 }
 
 function main() {
+	const currentBranch = getCurrentBranch();
+	const currentHeadSha = getHeadSha();
 	const baseBranch = detectBaseBranch();
 	const changedFiles = getChangedFiles(baseBranch);
 	const scope = buildScope(baseBranch, changedFiles);
@@ -228,10 +383,31 @@ function main() {
 		writeScopeReportWithGate(scope, {
 			testSuiteStatus: 'skipped',
 			testSuiteCommand: `npm ${FULL_TEST_SUITE_COMMAND.join(' ')}`,
+			mutationExecutionStatus: 'skipped',
+			mutationExecutionReason: scope.reason,
 			blockReason: scope.reason,
 		});
 		return;
 	}
+
+	const reuseDecision = evaluateMutationPassReuse({
+		currentBranch,
+		baseBranch,
+		currentHeadSha,
+	});
+
+	if (reuseDecision.canReuse) {
+		console.log(reuseDecision.reason);
+		writeScopeReportWithGate(scope, {
+			testSuiteStatus: 'skipped',
+			testSuiteCommand: `npm ${FULL_TEST_SUITE_COMMAND.join(' ')}`,
+			mutationExecutionStatus: 'reused-pass',
+			mutationExecutionReason: reuseDecision.reason,
+		});
+		return;
+	}
+
+	console.log(reuseDecision.reason);
 
 	const testGate = runFullTestSuite();
 
@@ -244,24 +420,29 @@ function main() {
 			testSuiteStatus: 'failed',
 			testSuiteCommand: testGate.command,
 			testSuiteFailureReason: testGate.failureReason,
+			mutationExecutionStatus: 'blocked',
+			mutationExecutionReason: blockReason,
 			blockReason,
 		});
 		process.exitCode = 1;
 		return;
 	}
 
-	writeScopeReportWithGate(scope, {
-		testSuiteStatus: 'passed',
-		testSuiteCommand: testGate.command,
-	});
-
 	const baseConfig = JSON.parse(readFileSync(STRYKER_CONFIG_PATH, 'utf8'));
 	const mutationTestCommand = buildRelatedMutationTestCommand(
 		scope.mutateTargets,
 	);
+	const requiredScore = Math.max(
+		Number(baseConfig?.thresholds?.break ?? 0),
+		HARDENER_MUTATION_MINIMUM_SCORE,
+	);
 	const scopedConfig = {
 		...baseConfig,
 		mutate: scope.mutateTargets,
+		thresholds: {
+			...(baseConfig.thresholds ?? {}),
+			break: requiredScore,
+		},
 		commandRunner: {
 			...(baseConfig.commandRunner ?? {}),
 			command: mutationTestCommand,
@@ -276,9 +457,29 @@ function main() {
 		`Running mutation tests with scoped config: ${path.relative(ROOT, SCOPED_CONFIG_PATH)}`,
 	);
 	console.log(`Mutation test command: ${mutationTestCommand}`);
+	console.log(`Mutation score threshold (break): ${requiredScore}`);
 
 	execFileSync('npx', ['stryker', 'run', SCOPED_CONFIG_PATH], {
 		stdio: 'inherit',
+	});
+
+	writeMutationPassCache({
+		schemaVersion: CACHE_SCHEMA_VERSION,
+		branch: currentBranch,
+		baseBranch,
+		headSha: currentHeadSha,
+		requiredScore,
+		metTarget: true,
+		mutateTargets: scope.mutateTargets,
+		recordedAt: new Date().toISOString(),
+	});
+
+	writeScopeReportWithGate(scope, {
+		testSuiteStatus: 'passed',
+		testSuiteCommand: testGate.command,
+		mutationExecutionStatus: 'passed',
+		mutationExecutionReason:
+			'Mutation run completed successfully and branch pass metadata was recorded for future reuse.',
 	});
 }
 

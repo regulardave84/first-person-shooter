@@ -3,8 +3,10 @@ import {
 	applyMutationTargetsToConfig,
 	buildMutationScope,
 	createMutationScopeSummary,
+	evaluateMutationPassReuse,
 	evaluateMutationExecutionGate,
 	HARDENER_FULL_TEST_SUITE_COMMAND,
+	HARDENER_MUTATION_MINIMUM_SCORE,
 	isImplementationSourceFile,
 } from './tools/hardenerMutationScope';
 
@@ -155,5 +157,69 @@ describe('hardenerMutationScope', () => {
 		expect(gate.shouldRunMutation).toBe(false);
 		expect(gate.reason).toBe('Scope blocked by policy.');
 		expect(gate.fullTestSuiteCommand).toBe(HARDENER_FULL_TEST_SUITE_COMMAND);
+	});
+
+	it('reruns when no previous mutation pass metadata exists', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+		});
+
+		expect(decision.status).toBe('rerun');
+		expect(decision.reason).toContain('No previous passing branch mutation metadata');
+	});
+
+	it('reuses previous mutation pass when branch metadata is valid and implementation is unchanged', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+			cachedPass: {
+				branch: 'feature/demo',
+				baseBranch: 'origin/main',
+				requiredScore: HARDENER_MUTATION_MINIMUM_SCORE,
+				metTarget: true,
+				changedFilesSincePass: ['README.md', 'src/fpsRuntime.test.ts'],
+			},
+		});
+
+		expect(decision.status).toBe('reuse');
+		expect(decision.reason).toContain('Reusing the prior pass');
+	});
+
+	it('reruns when implementation source files changed since the previous mutation pass', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+			cachedPass: {
+				branch: 'feature/demo',
+				baseBranch: 'origin/main',
+				requiredScore: HARDENER_MUTATION_MINIMUM_SCORE,
+				metTarget: true,
+				changedFilesSincePass: [
+					'src/runtime/fpsRuntime.ts',
+					'src/runtime/fpsRuntime.test.ts',
+				],
+			},
+		});
+
+		expect(decision.status).toBe('rerun');
+		expect(decision.reason).toContain('Implementation files changed since the last passing mutation run');
+	});
+
+	it('reruns when previous metadata used a weaker mutation threshold than policy', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+			cachedPass: {
+				branch: 'feature/demo',
+				baseBranch: 'origin/main',
+				requiredScore: HARDENER_MUTATION_MINIMUM_SCORE - 1,
+				metTarget: true,
+				changedFilesSincePass: [],
+			},
+		});
+
+		expect(decision.status).toBe('rerun');
+		expect(decision.reason).toContain('weaker threshold');
 	});
 });
