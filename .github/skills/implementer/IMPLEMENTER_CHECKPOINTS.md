@@ -4,6 +4,27 @@ Persistent execution log for the `implementer` skill.
 
 ---
 
+## 2026-12-12 — Manual QA launch policy update (non-game changes skip in-game launch)
+
+### Summary
+
+- Updated repository workflow policy so manual QA in-game launch is required only when game/runtime behavior changes are part of the change set.
+- Added explicit non-game skip rule (workflow/policy/docs/CI-script changes) with required skip-reason reporting.
+
+### Scenario -> test mapping
+
+- Require in-game manual QA launch for game/runtime behavior changes -> [src/acceptance/tests/manualQaLaunchPolicy.acceptance.test.ts](src/acceptance/tests/manualQaLaunchPolicy.acceptance.test.ts)
+- Skip in-game launch for non-game-only changes -> [src/acceptance/tests/manualQaLaunchPolicy.acceptance.test.ts](src/acceptance/tests/manualQaLaunchPolicy.acceptance.test.ts)
+
+### Verification status
+
+- Lint: pending
+- Tests: pending
+- Build: pending
+- Mutation gate: not required (non-implementation-source change)
+
+---
+
 ## 2026-12-06 — HUD icons for ammo, health, and reloading state
 
 - Timestamp: 2026-12-06

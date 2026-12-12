@@ -17,6 +17,20 @@ export type MutationScopeReport = {
 };
 
 export const HARDENER_FULL_TEST_SUITE_COMMAND = 'npm run test:all';
+export const HARDENER_MUTATION_MINIMUM_SCORE = 80;
+
+export type MutationPassCacheRecord = {
+	branch: string;
+	baseBranch: string;
+	requiredScore: number;
+	metTarget: boolean;
+	changedFilesSincePass: string[];
+};
+
+export type MutationPassReuseDecision = {
+	status: 'reuse' | 'rerun';
+	reason: string;
+};
 
 export type MutationExecutionGate = {
 	status: MutationScopeStatus;
@@ -141,5 +155,69 @@ export function evaluateMutationExecutionGate(params: {
 		status: 'ready',
 		shouldRunMutation: true,
 		fullTestSuiteCommand: HARDENER_FULL_TEST_SUITE_COMMAND,
+	};
+}
+
+export function evaluateMutationPassReuse(params: {
+	currentBranch: string;
+	baseBranch: string;
+	cachedPass?: MutationPassCacheRecord;
+}): MutationPassReuseDecision {
+	const cachedPass = params.cachedPass;
+	if (!cachedPass) {
+		return {
+			status: 'rerun',
+			reason:
+				'No previous passing branch mutation metadata was found. Mutation run is required.',
+		};
+	}
+
+	if (cachedPass.branch !== params.currentBranch) {
+		return {
+			status: 'rerun',
+			reason:
+				'Previous passing mutation metadata belongs to a different branch. Mutation run is required.',
+		};
+	}
+
+	if (cachedPass.baseBranch !== params.baseBranch) {
+		return {
+			status: 'rerun',
+			reason:
+				'Previous passing mutation metadata targets a different base branch. Mutation run is required.',
+		};
+	}
+
+	if (!cachedPass.metTarget) {
+		return {
+			status: 'rerun',
+			reason:
+				'Previous mutation metadata does not confirm the mutation target was met. Mutation run is required.',
+		};
+	}
+
+	if (cachedPass.requiredScore < HARDENER_MUTATION_MINIMUM_SCORE) {
+		return {
+			status: 'rerun',
+			reason:
+				'Previous mutation metadata was recorded with a weaker threshold than policy requires. Mutation run is required.',
+		};
+	}
+
+	const implementationChangesSincePass = uniqueSorted(
+		cachedPass.changedFilesSincePass.filter(isImplementationSourceFile),
+	);
+
+	if (implementationChangesSincePass.length > 0) {
+		return {
+			status: 'rerun',
+			reason: `Implementation files changed since the last passing mutation run: ${implementationChangesSincePass.join(', ')}. Mutation run is required.`,
+		};
+	}
+
+	return {
+		status: 'reuse',
+		reason:
+			'Previous branch mutation run met the target and no implementation files changed since then. Reusing the prior pass.',
 	};
 }

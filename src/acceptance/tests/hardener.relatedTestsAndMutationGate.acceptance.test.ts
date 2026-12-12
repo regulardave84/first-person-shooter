@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	applyMutationTargetsToConfig,
 	buildMutationScope,
+	evaluateMutationPassReuse,
 	evaluateMutationExecutionGate,
 	HARDENER_FULL_TEST_SUITE_COMMAND,
+	HARDENER_MUTATION_MINIMUM_SCORE,
 } from '../../tools/hardenerMutationScope';
 
 describe('Acceptance: Hardener gates mutation runs by full test suite', () => {
@@ -84,5 +86,39 @@ describe('Acceptance: Hardener gates mutation runs by full test suite', () => {
 		expect(gate.status).toBe('skipped');
 		expect(gate.shouldRunMutation).toBe(false);
 		expect(gate.reason).toContain('Mutation testing was skipped');
+	});
+
+	it('Reuse previous mutation pass when threshold was met and implementation files are unchanged', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+			cachedPass: {
+				branch: 'feature/demo',
+				baseBranch: 'origin/main',
+				requiredScore: HARDENER_MUTATION_MINIMUM_SCORE,
+				metTarget: true,
+				changedFilesSincePass: ['README.md', 'src/fpsRuntime.test.ts'],
+			},
+		});
+
+		expect(decision.status).toBe('reuse');
+		expect(decision.reason).toContain('Reusing the prior pass');
+	});
+
+	it('Rerun mutation when implementation files changed after the last passing mutation run', () => {
+		const decision = evaluateMutationPassReuse({
+			currentBranch: 'feature/demo',
+			baseBranch: 'origin/main',
+			cachedPass: {
+				branch: 'feature/demo',
+				baseBranch: 'origin/main',
+				requiredScore: HARDENER_MUTATION_MINIMUM_SCORE,
+				metTarget: true,
+				changedFilesSincePass: ['src/runtime/fpsRuntime.ts'],
+			},
+		});
+
+		expect(decision.status).toBe('rerun');
+		expect(decision.reason).toContain('Implementation files changed since the last passing mutation run');
 	});
 });
