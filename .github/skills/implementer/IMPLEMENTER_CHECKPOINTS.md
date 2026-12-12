@@ -4,6 +4,31 @@ Persistent execution log for the `implementer` skill.
 
 ---
 
+## 2026-12-12 — Player oil drum explosion damage and HUD sync
+
+### Summary
+
+- Added approved acceptance artifact for player explosion damage near oil drum explosions.
+- Implemented one-time explosion-trigger damage application in runtime bootstrap when oil drum health crosses from alive to destroyed.
+- Updated player hazard damage default explosion amount from 75 to 50.
+- Synced health HUD immediately after explosion damage is applied.
+- Refactored animate-loop hazard sections into helpers to satisfy complexity guardrails.
+
+### Scenario -> test mapping
+
+- Nearby explosion reduces player health by 50 and updates HUD -> [src/bootstrap.test.ts](src/bootstrap.test.ts)
+- Outside explosion range / non-triggered explosion path avoids damage update -> [src/bootstrap.test.ts](src/bootstrap.test.ts)
+- Explosion damage clamps at zero and default damage contract is 50 -> [src/app/playerHazardDamage.test.ts](src/app/playerHazardDamage.test.ts)
+
+### Verification status
+
+- Lint: PASS (`npm run lint`)
+- Tests: PASS (`npm run test:all`)
+- Build: PASS (`npm run build`)
+- Mutation gate: PASS (`npm run test:mutation:branch` -> mutation score `81.90%`, target `>= 80%`)
+
+---
+
 ## 2026-12-12 — CI merge-speed optimization without quality regression
 
 ### Summary

@@ -361,6 +361,14 @@ const playerHazardDamageMocks = vi.hoisted(() => ({
 			damageApplied: 0,
 		}),
 	),
+	applyPlayerOilDrumExplosionDamage: vi.fn(
+		(params: { health: { currentHealth: number; maxHealth: number } }) => ({
+			health: params.health,
+			state: { proximityDamageElapsedSeconds: 0 },
+			didApplyDamage: false,
+			damageApplied: 0,
+		}),
+	),
 }));
 
 const bulletHoleMocks = vi.hoisted(() => ({
@@ -502,6 +510,8 @@ vi.mock('./app/playerHazardDamage', () => ({
 		playerHazardDamageMocks.createInitialPlayerHazardTickState,
 	advancePlayerBurningOilDrumProximityDamage:
 		playerHazardDamageMocks.advancePlayerBurningOilDrumProximityDamage,
+	applyPlayerOilDrumExplosionDamage:
+		playerHazardDamageMocks.applyPlayerOilDrumExplosionDamage,
 }));
 
 vi.mock('./app/bulletHoles', () => ({
@@ -1120,6 +1130,91 @@ describe('bootstrap runtime wiring', () => {
 
 		const healthHudValue = documentStub.elementsById.get('health-hud-value');
 		expect(healthHudValue?.textContent).toBe('85');
+	});
+
+	it('applies one-time explosion damage when oil drum health crosses to zero and updates HUD text', async () => {
+		oilDrumEntityMocks.addDefaultOilDrumEntityToScene.mockReturnValueOnce({
+			sprite: {
+				name: 'oil-drum-entity',
+				position: { x: 0.2, y: 1, z: 5.9 },
+			},
+			movementCollider: {
+				x: 0.2,
+				z: 5.9,
+				radius: 0.75,
+				minY: -0.1,
+				maxY: 2.1,
+			},
+			health: {
+				currentHealth: 40,
+				maxHealth: 100,
+			},
+		});
+		oilDrumEntityMocks.advanceOilDrumBurnDamage.mockReturnValueOnce({
+			health: { currentHealth: 0, maxHealth: 100 },
+			didApplyDamage: true,
+			wasRemoved: false,
+			damageApplied: 40,
+		});
+		playerHazardDamageMocks.applyPlayerOilDrumExplosionDamage.mockReturnValueOnce(
+			{
+				health: { currentHealth: 50, maxHealth: 100 },
+				state: { proximityDamageElapsedSeconds: 0 },
+				didApplyDamage: true,
+				damageApplied: 50,
+			},
+		);
+
+		await import('./app/bootstrap');
+		runScheduledFrame();
+
+		expect(
+			playerHazardDamageMocks.applyPlayerOilDrumExplosionDamage,
+		).toHaveBeenCalledWith(
+			expect.objectContaining({
+				health: { currentHealth: 100, maxHealth: 100 },
+				radiusMeters: 1.75,
+				explosionPositions: [
+					{
+						x: 0.2,
+						y: 1,
+						z: 5.9,
+					},
+				],
+			}),
+		);
+		expect(
+			playerHazardDamageMocks.applyPlayerOilDrumExplosionDamage,
+		).toHaveBeenCalledTimes(1);
+
+		const healthHudValue = documentStub.elementsById.get('health-hud-value');
+		expect(healthHudValue?.textContent).toBe('50');
+	});
+
+	it('does not apply explosion damage when oil drum was already destroyed at frame start', async () => {
+		oilDrumEntityMocks.addDefaultOilDrumEntityToScene.mockReturnValueOnce({
+			sprite: {
+				name: 'oil-drum-entity',
+				position: { x: 0.2, y: 1, z: 5.9 },
+			},
+			movementCollider: {
+				x: 0.2,
+				z: 5.9,
+				radius: 0.75,
+				minY: -0.1,
+				maxY: 2.1,
+			},
+			health: {
+				currentHealth: 0,
+				maxHealth: 100,
+			},
+		});
+
+		await import('./app/bootstrap');
+
+		expect(
+			playerHazardDamageMocks.applyPlayerOilDrumExplosionDamage,
+		).not.toHaveBeenCalled();
 	});
 
 	it('does not treat non-burning drum as proximity hazard and does not update HUD when no damage is applied', async () => {
