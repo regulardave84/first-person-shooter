@@ -292,14 +292,18 @@ const burningDrumPositions = [burningDrumPosition];
 const noBurningDrumPositions: Position3D[] = [];
 const oilDrumProjectileCollider = createEntityCollider({
 	x: oilDrumEntity.movementCollider.x,
-	y: (oilDrumEntity.movementCollider.minY + oilDrumEntity.movementCollider.maxY) / 2,
+	y:
+		(oilDrumEntity.movementCollider.minY +
+			oilDrumEntity.movementCollider.maxY) /
+		2,
 	z: oilDrumEntity.movementCollider.z,
 	w: oilDrumEntity.movementCollider.radius * 2,
 	h: oilDrumEntity.movementCollider.maxY - oilDrumEntity.movementCollider.minY,
 	d: oilDrumEntity.movementCollider.radius * 2,
 });
 const activeOilDrumProjectileColliders = [oilDrumProjectileCollider];
-const noEntityProjectileColliders: ReturnType<typeof createEntityCollider>[] = [];
+const noEntityProjectileColliders: ReturnType<typeof createEntityCollider>[] =
+	[];
 const activeOilDrumMovementColliders = [oilDrumEntity.movementCollider];
 const noMovementColliders: typeof activeOilDrumMovementColliders = [];
 const bulletHoleManager = createBulletHoleManager({
@@ -503,13 +507,11 @@ document.addEventListener('pointerlockchange', () => {
 		logger: runtimeLogger,
 	});
 
-	if (!isPointerLockActive()) {
-		primaryFireState = setPrimaryFirePressedState(
-			primaryFireState,
-			false,
-			false,
-		);
-	}
+	primaryFireState = setPrimaryFirePressedState(
+		primaryFireState,
+		false,
+		isPointerLockActive(),
+	);
 });
 
 document.addEventListener('mousedown', (event) => {

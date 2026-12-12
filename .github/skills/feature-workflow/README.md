@@ -27,6 +27,8 @@ Use this as the default path when a prompt asks to add or change a feature.
 - Full pre-merge quality path (`quality:pr` + branch mutation gate)
 - Cleanup/refactor pass after implementation
 - Manual QA is required only after hardener completes and mutation gate passes (or valid skip is reported)
+- Manual QA handoff auto-launches the game in a new browser tab/window (`npm run qa:handoff`, or `npm run dev:open` when gates are already complete)
+- Hot-fix workflow keeps the game open for iterative testing and restarts the dev server only when changes require restart, then reopens the game URL
 - Dependency-policy gate in cleaner after review and before cleanup refactor
 - Full test-suite hardener gate before mutation execution
 - Branch-scoped mutation hardening target of >= 80%, or explicit `SKIPPED` when no implementation source files changed

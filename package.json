@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
+		"dev:open": "vite --open",
 		"build": "tsc && vite build",
 		"preview": "vite preview",
 		"lint": "eslint . && npm run deps:check && npm run architecture:check && npm run acceptance:artifacts:check && npm run dry:check",
@@ -27,6 +28,7 @@
 		"validate:fast": "npm run lint && npm run test:runtime:quick && npm run build",
 		"validate:full": "npm run lint && npm run test:all && npm run build && npm run test:mutation:branch",
 		"quality:pr": "npm run lint && npm run test:all && npm run build",
+		"qa:handoff": "npm run quality:pr && npm run dev:open",
 		"analyze:crap": "node scripts/cleaner-crap.mjs",
 		"cleaner:dependency-gate": "npm run deps:check",
 		"cleaner": "npm run test:coverage:cleaner && npm run analyze:crap && npm run cleaner:dependency-gate",

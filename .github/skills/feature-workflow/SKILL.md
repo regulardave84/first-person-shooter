@@ -84,6 +84,13 @@ Execution model defaults:
 
 - Manual QA handoff is allowed only after hardener reports `PASS` (or `SKIPPED` with explicit skip reason and evidence).
 - Do not request or run manual QA while hardener is `BLOCKED` or `FAILED`.
+- After hardener passes, auto-launch the game in a new browser tab/window for QA.
+- Preferred command: `npm run qa:handoff`.
+- If gates are already green for the current change, use `npm run dev:open` for the manual QA launch.
+- During iterative development/hot-fix loops:
+	- If the game is not already open, start and open it.
+	- If the dev server is already running but the game is not open, open the active local URL in a browser.
+	- Restart the dev server when non-HMR changes are made (for example dependency, config, or env-file updates), then reopen the game URL.
 
 ## Final report format
 
