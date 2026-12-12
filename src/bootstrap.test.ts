@@ -207,7 +207,9 @@ const runtimeMocks = vi.hoisted(() => ({
 		}
 		return { isGrounded: false, verticalVelocity: 5.2 };
 	}),
-	resolvePlayerFootstepMode: vi.fn(() => 'walking' as 'idle' | 'walking' | 'running'),
+	resolvePlayerFootstepMode: vi.fn(
+		() => 'walking' as 'idle' | 'walking' | 'running',
+	),
 	advanceFootstepCadence: vi.fn((params: { state: unknown }) => params.state),
 	setPrimaryFirePressedState: vi.fn((state) => state),
 	setWalkingFootstepSoundActive: vi.fn(),
@@ -681,22 +683,17 @@ vi.mock('three', () => {
 
 	class BufferGeometry {
 		private positionAttribute: BufferAttribute | undefined;
-		setFromPoints = vi.fn((points: Array<{ x: number; y: number; z: number }>) => {
-			const start = points[0] as { x: number; y: number; z: number };
-			const end = points[1] as { x: number; y: number; z: number };
-			this.positionAttribute = new BufferAttribute(
-				new Float32Array([
-					start.x,
-					start.y,
-					start.z,
-					end.x,
-					end.y,
-					end.z,
-				]),
-				3,
-			);
-			return this;
-		});
+		setFromPoints = vi.fn(
+			(points: Array<{ x: number; y: number; z: number }>) => {
+				const start = points[0] as { x: number; y: number; z: number };
+				const end = points[1] as { x: number; y: number; z: number };
+				this.positionAttribute = new BufferAttribute(
+					new Float32Array([start.x, start.y, start.z, end.x, end.y, end.z]),
+					3,
+				);
+				return this;
+			},
+		);
 		getAttribute = vi.fn((name: string) => {
 			if (name === 'position') {
 				return this.positionAttribute;
@@ -875,9 +872,11 @@ describe('bootstrap runtime wiring', () => {
 		entityColliders: unknown[];
 		projectiles: unknown[];
 	} {
-		const calls = (runtimeMocks.stepProjectiles as unknown as {
-			mock: { calls: Array<[unknown]> };
-		}).mock.calls;
+		const calls = (
+			runtimeMocks.stepProjectiles as unknown as {
+				mock: { calls: Array<[unknown]> };
+			}
+		).mock.calls;
 		return calls[callIndex]?.[0] as {
 			entityColliders: unknown[];
 			projectiles: unknown[];
@@ -1192,7 +1191,9 @@ describe('bootstrap runtime wiring', () => {
 
 		const firstCall = getBurnHazardCallArg(0);
 		const secondCall = getBurnHazardCallArg(1);
-		expect(secondCall.burningDrumPositions).toBe(firstCall.burningDrumPositions);
+		expect(secondCall.burningDrumPositions).toBe(
+			firstCall.burningDrumPositions,
+		);
 	});
 
 	it('keeps current floor and wall colors when texture load fails', async () => {
@@ -1577,6 +1578,22 @@ describe('bootstrap runtime wiring', () => {
 		});
 	});
 
+	it('clears held primary fire when pointer lock is acquired', async () => {
+		await import('./app/bootstrap');
+
+		const renderer = threeState.renderers[0];
+		(
+			globalThis.document as { pointerLockElement: unknown }
+		).pointerLockElement = renderer.domElement;
+		documentListeners.get('pointerlockchange')?.();
+
+		expect(runtimeMocks.setPrimaryFirePressedState).toHaveBeenCalledWith(
+			expect.any(Object),
+			false,
+			true,
+		);
+	});
+
 	it('keeps projectile collider active after non-lethal oil drum impact', async () => {
 		runtimeMocks.stepProjectiles.mockReturnValueOnce({
 			activeProjectiles: [],
@@ -1847,8 +1864,11 @@ describe('bootstrap runtime wiring', () => {
 		animationFn?.();
 
 		expect(threeState.scenes[0].add).toHaveBeenCalledTimes(7);
-		expect(threeState.bufferGeometries[0].setFromPoints).toHaveBeenCalledTimes(1);
-		const getAttribute = threeState.bufferGeometries[0].getAttribute as unknown as (
+		expect(threeState.bufferGeometries[0].setFromPoints).toHaveBeenCalledTimes(
+			1,
+		);
+		const getAttribute = threeState.bufferGeometries[0]
+			.getAttribute as unknown as (
 			name: string,
 		) => { needsUpdate?: boolean } | undefined;
 		expect(getAttribute('position')?.needsUpdate).toBe(true);
@@ -1932,7 +1952,9 @@ describe('bootstrap runtime wiring', () => {
 		runScheduledFrame();
 
 		const secondProjectileStepCall = getStepProjectilesCallArg(1);
-		expect(secondProjectileStepCall.projectiles).toBe(carriedProjectileContainer);
+		expect(secondProjectileStepCall.projectiles).toBe(
+			carriedProjectileContainer,
+		);
 		expect(secondProjectileStepCall.projectiles).toHaveLength(2);
 		expect(secondProjectileStepCall.projectiles[1]).toEqual(
 			expect.objectContaining({ id: 2 }),
@@ -1994,11 +2016,15 @@ describe('bootstrap runtime wiring', () => {
 	it('plays each oil drum sound only once per state transition and resets when the state exits', async () => {
 		const fireSoundPlayer = { play: vi.fn(), stop: vi.fn() };
 		const explosionSoundPlayer = { play: vi.fn() };
-		runtimeMocks.createOilDrumFireSoundPlayer.mockReturnValueOnce(fireSoundPlayer);
+		runtimeMocks.createOilDrumFireSoundPlayer.mockReturnValueOnce(
+			fireSoundPlayer,
+		);
 		runtimeMocks.createOilDrumExplosionSoundPlayer.mockReturnValueOnce(
 			explosionSoundPlayer,
 		);
-		oilDrumEntityMocks.hasReachedOilDrumExplosionSoundCue.mockReturnValue(false);
+		oilDrumEntityMocks.hasReachedOilDrumExplosionSoundCue.mockReturnValue(
+			false,
+		);
 		oilDrumEntityMocks.addDefaultOilDrumEntityToScene.mockReturnValueOnce({
 			sprite: {
 				name: 'oil-drum-entity',
