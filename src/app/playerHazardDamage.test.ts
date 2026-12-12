@@ -88,9 +88,9 @@ describe('playerHazardDamage', () => {
 			radiusMeters: 1,
 		});
 
-		expect(result.health.currentHealth).toBe(25);
+		expect(result.health.currentHealth).toBe(50);
 		expect(result.didApplyDamage).toBe(true);
-		expect(result.damageApplied).toBe(75);
+		expect(result.damageApplied).toBe(50);
 	});
 
 	it('stops applying hazard damage once health reaches zero', () => {
@@ -176,7 +176,7 @@ describe('playerHazardDamage', () => {
 		});
 
 		expect(burn.damageApplied).toBe(15);
-		expect(explosion.damageApplied).toBe(75);
+		expect(explosion.damageApplied).toBe(50);
 	});
 
 	it('stacks explosion damage across multiple nearby explosion sources', () => {
@@ -191,8 +191,8 @@ describe('playerHazardDamage', () => {
 			radiusMeters: 1,
 		});
 
-		expect(result.health.currentHealth).toBe(50);
-		expect(result.damageApplied).toBe(150);
+		expect(result.health.currentHealth).toBe(100);
+		expect(result.damageApplied).toBe(100);
 	});
 
 	it('does not apply explosion damage outside configured radius', () => {

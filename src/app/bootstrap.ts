@@ -37,6 +37,7 @@ import {
 import { createPistolReloadAnimationController } from './pistolReloadAnimation';
 import {
 	advancePlayerBurningOilDrumProximityDamage,
+	applyPlayerOilDrumExplosionDamage,
 	createInitialPlayerHazardTickState,
 	createPlayerHealthState,
 	DEFAULT_BURNING_OIL_DRUM_PROXIMITY_RADIUS_METERS,
@@ -618,10 +619,92 @@ function advancePistolReloadFrame(dt: number): void {
 	}
 }
 
+function syncAirborneRunSpeedWhenGrounded(): void {
+	if (jumpState.isGrounded) {
+		airborneRunSpeedMultiplier = 1;
+	}
+}
+
+function applyOilDrumBurnDamage(dt: number): void {
+	const burnDamageResult = advanceOilDrumBurnDamage({
+		health: oilDrumHealth,
+		sprite: oilDrumEntity.sprite,
+		deltaSeconds: dt,
+		damagePerSecond: oilDrumBurnDamagePerSecond,
+		logger: {
+			info: (event, context) => runtimeLogger.info(event, context),
+			warn: (event, context) => runtimeLogger.warn(event, context),
+		},
+	});
+	oilDrumHealth = burnDamageResult.health;
+	if (oilDrumHealth.currentHealth <= 0) {
+		isOilDrumActive = false;
+	}
+	syncOilDrumAudioState();
+}
+
+function applyPlayerBurningDrumDamage(dt: number): void {
+	const isOilDrumBurning =
+		oilDrumHealth.currentHealth > 0 &&
+		oilDrumHealth.currentHealth <
+			oilDrumHealth.maxHealth * DEFAULT_OIL_DRUM_FIRE_THRESHOLD_RATIO;
+	const playerBurnDamageResult = advancePlayerBurningOilDrumProximityDamage({
+		health: playerHealth,
+		state: playerHazardTickState,
+		playerPosition: {
+			x: camera.position.x,
+			y: camera.position.y,
+			z: camera.position.z,
+		},
+		burningDrumPositions: resolveBurningDrumPositions(isOilDrumBurning),
+		deltaSeconds: dt,
+		radiusMeters:
+			DEFAULT_BURNING_OIL_DRUM_PROXIMITY_RADIUS_METERS +
+			oilDrumEntity.movementCollider.radius,
+	});
+	playerHealth = playerBurnDamageResult.health;
+	playerHazardTickState = playerBurnDamageResult.state;
+	if (playerBurnDamageResult.didApplyDamage) {
+		syncPlayerHealthHud();
+	}
+}
+
+function applyPlayerExplosionDamageIfOilDrumJustExploded(
+	wasOilDrumAliveAtFrameStart: boolean,
+): void {
+	if (!wasOilDrumAliveAtFrameStart || oilDrumHealth.currentHealth > 0) {
+		return;
+	}
+
+	const explosionDamageResult = applyPlayerOilDrumExplosionDamage({
+		health: playerHealth,
+		playerPosition: {
+			x: camera.position.x,
+			y: camera.position.y,
+			z: camera.position.z,
+		},
+		explosionPositions: [
+			{
+				x: oilDrumEntity.sprite.position.x,
+				y: oilDrumEntity.sprite.position.y,
+				z: oilDrumEntity.sprite.position.z,
+			},
+		],
+		radiusMeters:
+			DEFAULT_BURNING_OIL_DRUM_PROXIMITY_RADIUS_METERS +
+			oilDrumEntity.movementCollider.radius,
+	});
+	playerHealth = explosionDamageResult.health;
+	if (explosionDamageResult.didApplyDamage) {
+		syncPlayerHealthHud();
+	}
+}
+
 function animate() {
 	requestAnimationFrame(animate);
 
 	const dt = clock.getDelta();
+	const wasOilDrumAliveAtFrameStart = oilDrumHealth.currentHealth > 0;
 	const moveSpeedMultiplier = resolveMoveSpeedMultiplier();
 	const nextPosition = applyFrameMovement({
 		position: camera.position,
@@ -653,9 +736,7 @@ function animate() {
 		walkingPlayer: walkingFootstepSound,
 		runningPlayer: runningFootstepSound,
 	});
-	if (jumpState.isGrounded) {
-		airborneRunSpeedMultiplier = 1;
-	}
+	syncAirborneRunSpeedWhenGrounded();
 	camera.position.x = nextPosition.x;
 	camera.position.y = nextPosition.y;
 	camera.position.z = nextPosition.z;
@@ -668,46 +749,8 @@ function animate() {
 	primaryFireState = fireAdvance.state;
 	processPrimaryFireShots(fireAdvance.shotsToSpawn);
 	advancePistolReloadFrame(dt);
-
-	const burnDamageResult = advanceOilDrumBurnDamage({
-		health: oilDrumHealth,
-		sprite: oilDrumEntity.sprite,
-		deltaSeconds: dt,
-		damagePerSecond: oilDrumBurnDamagePerSecond,
-		logger: {
-			info: (event, context) => runtimeLogger.info(event, context),
-			warn: (event, context) => runtimeLogger.warn(event, context),
-		},
-	});
-	oilDrumHealth = burnDamageResult.health;
-	if (oilDrumHealth.currentHealth <= 0) {
-		isOilDrumActive = false;
-	}
-	syncOilDrumAudioState();
-
-	const isOilDrumBurning =
-		oilDrumHealth.currentHealth > 0 &&
-		oilDrumHealth.currentHealth <
-			oilDrumHealth.maxHealth * DEFAULT_OIL_DRUM_FIRE_THRESHOLD_RATIO;
-	const playerBurnDamageResult = advancePlayerBurningOilDrumProximityDamage({
-		health: playerHealth,
-		state: playerHazardTickState,
-		playerPosition: {
-			x: camera.position.x,
-			y: camera.position.y,
-			z: camera.position.z,
-		},
-		burningDrumPositions: resolveBurningDrumPositions(isOilDrumBurning),
-		deltaSeconds: dt,
-		radiusMeters:
-			DEFAULT_BURNING_OIL_DRUM_PROXIMITY_RADIUS_METERS +
-			oilDrumEntity.movementCollider.radius,
-	});
-	playerHealth = playerBurnDamageResult.health;
-	playerHazardTickState = playerBurnDamageResult.state;
-	if (playerBurnDamageResult.didApplyDamage) {
-		syncPlayerHealthHud();
-	}
+	applyOilDrumBurnDamage(dt);
+	applyPlayerBurningDrumDamage(dt);
 
 	const projectileStep = stepProjectiles({
 		projectiles: activeProjectiles,
@@ -719,6 +762,8 @@ function animate() {
 	});
 	activeProjectiles = projectileStep.activeProjectiles;
 	handleProjectileImpacts(projectileStep.impacts);
+	applyPlayerExplosionDamageIfOilDrumJustExploded(wasOilDrumAliveAtFrameStart);
+
 	advanceOilDrumFireAnimation({
 		health: oilDrumHealth,
 		sprite: oilDrumEntity.sprite,
